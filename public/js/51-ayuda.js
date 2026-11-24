@@ -83,6 +83,13 @@ const AYUDA_SERIES = [
       ["Pendiente de Sen", "La mediana de las pendientes entre todos los pares de puntos. Aguanta bien los valores extremos."],
       ["Posibles anomalías", "Puntos cuyo resto se aleja mucho de lo normal, medido con la desviación robusta (MAD)."],
     ] },
+  { id: "s-dummy", grupo: "Variables dummy", titulo: "Variables dummy",
+    intro: "Series que solo valen 0 o 1 y marcan, por ejemplo, desde cuándo cambia la serie (como la COVID). Van en su propia pestaña, «Dummy», arriba del panel. En la imputación se eligen en la pestaña «Variable dummy» (como explicativa de los modelos o para separar la imputación en dos grupos); no salen como explicada ni en la lista de explicativas.",
+    entradas: [
+      ["Con reglas", "Escalón: vale 0 hasta un punto y 1 desde ahí en adelante (un cambio que se queda, como la COVID). Pulso: vale 1 solo entre dos puntos (un periodo excepcional). Periódica: se repite cada cierto número de puntos, con unos cuantos 1 seguidos a partir del punto que digas. Por tramos: los tramos que escribas valen 1 y el resto 0. Según otra serie: vale 1 donde esa serie es mayor (o menor) que un valor; donde le falta un dato, la dummy también queda sin dato. «Invertir» cambia los 0 por 1 y al revés."],
+      ["Importar, escribir o dibujar", "Igual que en las series numéricas. Al importar se elige la primera columna que solo tenga ceros y unos. Cualquier otro valor queda como dato faltante, y se avisa de cuántos hay. Al dibujar, cada punto toma 0 o 1, el que esté más cerca del cursor."],
+      ["Número de puntos", "Una dummy nueva arranca con tantos puntos como la variable explicada (o como la primera serie numérica)."],
+    ] },
 ];
 
 const PESTANAS_AYUDA = [

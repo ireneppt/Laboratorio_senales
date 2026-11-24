@@ -19,6 +19,10 @@ function imputacionDesdeGuardada(guardada, mapa) {
       .filter((t) => Array.isArray(t) && t.length === 2 && t.every((v) => Number.isInteger(v) && v >= 0))
       .map(([a, b]) => [Math.min(a, b), Math.max(a, b)]);
   }
+  // la variable dummy (pestaña 2): solo si sigue siendo una dummy del proyecto
+  const idDummy = guardada && guardada.dummy ? mapa[guardada.dummy.serieId] : undefined;
+  if (idDummy !== undefined && series.some((x) => x.id === idDummy && esDummy(x))) e.dummy.serieId = idDummy;
+  if (guardada && guardada.dummy && ["explicativa", "separar"].includes(guardada.dummy.modo)) e.dummy.modo = guardada.dummy.modo;
   const nuevas = (guardada && Array.isArray(guardada.explicativas) ? guardada.explicativas : []).map((id) => mapa[id]);
   e.explicativas = [...new Set(nuevas.filter((id) => id !== undefined && id !== e.explicada.serieId))];
   // métodos de imputación elegidos y sus parámetros (solo los que existen)

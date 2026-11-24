@@ -46,6 +46,11 @@ const PESTANAS_IMPUTACION = [
     contenido: [],
   },
   {
+    id: "dummy", titulo: "Variable dummy",
+    descripcion: "Una serie de 0 y 1 que marca, por ejemplo, desde cuándo cambia la serie (como la COVID). Puede entrar en los modelos como explicativa o separar la imputación en dos grupos.",
+    contenido: [],
+  },
+  {
     id: "explicativas", titulo: "Variables explicativas",
     descripcion: "Las series que se usan como datos de entrada para imputar la variable explicada.",
     contenido: [],
@@ -79,7 +84,9 @@ function renderImputacion() {
   if (cor.ui.grafica) { try { Plotly.purge(cor.ui.grafica); } catch { /* ya no está en pantalla */ } }
   if (resImp.ui.grafica) { try { Plotly.purge(resImp.ui.grafica); } catch { /* ya no está en pantalla */ } }
   if (sel.ui.grafica) { try { Plotly.purge(sel.ui.grafica); } catch { /* ya no está en pantalla */ } }
+  if (dum.ui.grafica) { try { Plotly.purge(dum.ui.grafica); } catch { /* ya no está en pantalla */ } }
   exp.ui = {};
+  dum.ui = {};
   expl.ui = {};
   sel.ui = {};
   const barra = document.getElementById("pestanas-imputacion");
@@ -146,6 +153,10 @@ function renderImputacion() {
     contenedor.append(titulo, descripcion, montarCorrelacion(), nav);
     panel.append(contenedor);
     actualizarCorrelacion();
+  } else if (pestana.id === "dummy") {
+    contenedor.append(titulo, descripcion, montarDummy(), nav);
+    panel.append(contenedor);
+    actualizarDummy();
   } else if (pestana.id === "explicativas") {
     contenedor.append(titulo, descripcion, montarExplicativas(), nav);
     panel.append(contenedor);

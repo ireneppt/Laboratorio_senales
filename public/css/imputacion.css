@@ -198,3 +198,23 @@
 .cor-barra.r2 { background: var(--grid); }
 .cor-barra.r2::before { display: none; }
 .cor-barra.r2 i { left: 0; background: var(--series-3); }
+
+/* Pestaña "Variable dummy": lista para elegir (una sola), comprobaciones y pruebas */
+.dum-opcion { cursor: pointer; }
+.dum-opcion > span:first-child:empty { width: 10px; }
+#dum-crear { width: auto; margin-top: 12px; }
+.dum-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 0.92rem; }
+.dum-check.ok { color: var(--ink); }
+.dum-check.aviso { color: var(--error); font-weight: 600; }
+.dum-check button { width: auto; height: 30px; margin-left: 6px; padding: 0 12px; font-weight: 400; color: var(--ink); }
+.dum-tabla td:first-child { font-weight: 650; }
+#dum-grafica { width: 100%; height: 300px; margin-bottom: 12px; }
+.dum-resultado { display: grid; gap: 6px; margin: 0; font-size: 0.92rem; }
+.dum-resultado .ayuda { margin-top: 4px; }
+.imp-panel .dum-lista, .imp-panel .dum-checks { margin: 0; padding-left: 0; line-height: 1.4; }
+.dum-modos { display: grid; gap: 10px; }
+.dum-modo { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--axis); border-radius: 10px; cursor: pointer; font-weight: 400; }
+.dum-modo:has(input:checked) { border-color: var(--series-1); box-shadow: inset 3px 0 0 var(--series-1); }
+.dum-modo input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--series-1); flex: none; }
+.dum-modo strong { display: block; font-size: 0.95rem; }
+.dum-modo small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.82rem; line-height: 1.4; }

@@ -129,6 +129,8 @@ class PeticionImputar(BaseModel):
     explicativas: list[list[float | None]] = Field(default=[], max_length=20)
     metodos: list[MetodoPedido] = Field(min_length=1, max_length=30)   # holgado: hay más de 10 métodos y vendrán más
     comparar_con: list[list[float | None]] = Field(default=[], max_length=20)  # series con las que se mide el sesgo de correlación
+    grupos: list[Literal[0, 1] | None] | None = Field(default=None, max_length=10_000)  # la variable dummy (0, 1 o vacío en cada punto)
+    modo_dummy: Literal["separar", "explicativa"] = "separar"   # separar: cada grupo por separado; explicativa: entra en los modelos
 
 
 class PeticionComponentes(BaseModel):
@@ -149,7 +151,7 @@ def post_componentes(peticion: PeticionComponentes):
 def post_imputar(peticion: PeticionImputar):
     """Imputa la explicada con cada método pedido y devuelve lo imputado y sus errores (sobre lo que se quitó)."""
     try:
-        return imputar(peticion.y, peticion.quitados, peticion.explicativas, [m.model_dump() for m in peticion.metodos], peticion.comparar_con)
+        return imputar(peticion.y, peticion.quitados, peticion.explicativas, [m.model_dump() for m in peticion.metodos], peticion.comparar_con, peticion.grupos, peticion.modo_dummy)
     except ErrorDeEntrada as error:
         raise HTTPException(422, str(error))
 

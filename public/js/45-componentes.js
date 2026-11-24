@@ -34,7 +34,7 @@ async function pedirComponentes(y, periodo) {
 // ----- El periodo, en segundo plano -----
 // Se espera un segundo desde el último cambio (al dibujar, la serie cambia en cada trazo)
 function programarPeriodo(s) {
-  if (!esManual(s)) return;
+  if (!esManual(s) || esDummy(s)) return;   // una dummy no tiene periodo estacional
   clearTimeout(comp.temporizadores.get(s.id));
   comp.temporizadores.set(s.id, setTimeout(() => sugerirPeriodo(s), 1000));
 }

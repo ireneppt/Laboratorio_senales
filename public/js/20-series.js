@@ -3,7 +3,16 @@
 let series = [];          // { id, nombre, slot, estado, datos, incluidas }
 let contadorSeries = 0;
 let activa = null;        // la serie que se edita en el panel
-let vista = null;         // lo que muestra la gráfica: id de una serie, o "todas"
+let vista = null;         // lo que muestra la gráfica: id de una serie, "todas", o null (no hay series de la clase elegida)
+
+// Dos clases de series, cada una en su pestaña de la fase Series: las numéricas y las dummy (solo 0 y 1, sin huecos
+// idealmente; sirven para separar los puntos en dos grupos). Una dummy es una serie manual con la marca "dummy".
+let claseSeries = "numerica";                         // la clase que se está viendo: "numerica" o "dummy"
+const ultimaDeClase = { numerica: null, dummy: null }; // la última serie abierta de cada clase, para volver a ella
+const esDummy = (s) => Boolean(s) && s.dummy === true;
+const claseDe = (s) => (esDummy(s) ? "dummy" : "numerica");
+const seriesDeClase = (clase = claseSeries) => series.filter((s) => claseDe(s) === clase);
+const seriesNumericas = () => seriesDeClase("numerica");
 
 // Serie añadida a mano: solo la línea del nivel base. Los bloques están apagados, con valores
 // listos para cuando se enciendan.
@@ -329,10 +338,31 @@ function crearPunto(color) {
   return punto;
 }
 
+// Selector de arriba: "Numéricas | Dummy", con cuántas hay de cada una
+function renderClases() {
+  for (const boton of document.querySelectorAll("#clases-series button")) {
+    const clase = boton.dataset.clase;
+    const elegida = clase === claseSeries;
+    boton.classList.toggle("activa", elegida);
+    boton.setAttribute("aria-selected", elegida);
+    boton.querySelector(".clase-n").textContent = seriesDeClase(clase).length;
+  }
+}
+
+// Una clase sin series (no hay ninguna dummy): ni panel ni gráfica, solo el aviso y el botón de crear
+function mostrarClaseVacia() {
+  const vacia = seriesDeClase().length === 0;
+  form.hidden = vacia;
+  if (vacia) document.getElementById("panel-manual").hidden = true;
+  document.getElementById("series-vacio").hidden = !vacia;
+}
+
 function renderPestanasPanel() {
   const cont = document.getElementById("pestanas-series");
   cont.replaceChildren();
-  for (const s of series) {
+  const deLaClase = seriesDeClase();
+  const dummy = claseSeries === "dummy";
+  for (const s of deLaClase) {
     const tab = document.createElement("div");
     tab.className = "tab" + (s === activa ? " activa" : "");
     const boton = document.createElement("button");
@@ -344,7 +374,7 @@ function renderPestanasPanel() {
     boton.setAttribute("aria-selected", s === activa);
     boton.append(crearPunto(s.color), nombreDe(s));
     tab.append(boton);
-    if (series.length > 1) {
+    if (dummy || deLaClase.length > 1) {   // siempre queda al menos una numérica; las dummy se pueden quitar todas
       const cerrar = document.createElement("button");
       cerrar.type = "button";
       cerrar.className = "cerrar";
@@ -364,16 +394,22 @@ function renderPestanasPanel() {
   nueva.className = "anadir-serie";
   nueva.dataset.accion = "menu-nueva";
   nueva.setAttribute("aria-haspopup", "true");
-  nueva.textContent = "+ Nueva serie";
+  nueva.textContent = dummy ? "+ Nueva dummy" : "+ Nueva serie";
   const menu = document.createElement("div");
   menu.className = "menu-nueva";
   menu.hidden = true;
-  for (const [accion, titulo, ayuda] of [
+  const opciones = dummy ? [
+    ["dummy-reglas", "Con reglas", "Periódica, por tramos o según otra serie"],
+    ["dummy-importar", "Importar CSV o Excel", "Desde un archivo"],
+    ["dummy-escribir", "Escribir o pegar datos", "Ceros y unos a mano o copiados de Excel"],
+    ["dummy-dibujar", "Dibujar", "Con el cursor sobre la gráfica"],
+  ] : [
     ["nueva", "Generar", "Tendencia, estacionalidad, ruido..."],
     ["nueva-importar", "Importar CSV o Excel", "Desde un archivo"],
     ["nueva-escribir", "Escribir o pegar datos", "Valores a mano o copiados de Excel"],
     ["nueva-dibujar", "Dibujar", "Con el cursor sobre la gráfica"],
-  ]) {
+  ];
+  for (const [accion, titulo, ayuda] of opciones) {
     const opcion = document.createElement("button");
     opcion.type = "button";
     opcion.dataset.accion = accion;
@@ -401,19 +437,46 @@ function renderPestanasGrafica() {
     boton.append(texto);
     cont.append(boton);
   };
-  for (const s of series) pestana(s.id, nombreDe(s), s.color);
-  if (series.length > 1) pestana("todas", "Todas");
+  const deLaClase = seriesDeClase();
+  for (const s of deLaClase) pestana(s.id, nombreDe(s), s.color);
+  if (deLaClase.length > 1) pestana("todas", "Todas");
 }
 
 function renderPestanas() {
+  renderClases();
   renderPestanasPanel();
   renderPestanasGrafica();
+  mostrarClaseVacia();
   refrescarColor();
   refrescarNombre();
 }
 
+// Cambia entre las series numéricas y las dummy: vuelve a la última que se abrió de esa clase
+function elegirClase(clase) {
+  if (clase === claseSeries) return;
+  guardarActiva();
+  if (claseDe(activa) === claseSeries) ultimaDeClase[claseSeries] = activa.id;
+  claseSeries = clase;
+  const lista = seriesDeClase(clase);
+  if (lista.length) {
+    activa = lista.find((x) => x.id === ultimaDeClase[clase]) || lista[0];
+    aplicarSerie(activa);
+    vista = activa.id;
+  } else {
+    vista = null;   // no hay ninguna: la serie activa sigue siendo una numérica, con el panel escondido
+  }
+  renderPestanas();
+  mostrarResueltos();
+  repintar();
+}
+document.getElementById("clases-series").addEventListener("click", (e) => {
+  const boton = e.target.closest("button[data-clase]");
+  if (boton) elegirClase(boton.dataset.clase);
+});
+
 // Guarda lo que hay en el panel en la serie activa (antes de cambiar de serie).
 function guardarActiva() {
+  if (form.hidden) return;   // clase sin series: el panel está escondido y no es de la serie activa
   activa.estado = leerEstado();
   activa.nombre = form.elements.nombre.value;
 }
@@ -441,8 +504,31 @@ function anadirSerie() {
 }
 
 function cerrarSerie(s) {
-  if (series.length < 2) return;
-  // si era la variable explicada se vacía; si era explicativa, se quita de la lista (el resto de la elección se conserva)
+  if (!esDummy(s) && seriesNumericas().length < 2) return;   // siempre queda al menos una serie numérica
+  if (esDummy(s)) quitarSerie(s);
+  else { olvidarEnImputacion(s); quitarSerie(s); }
+}
+
+// Saca la serie de la lista y elige otra de su misma clase (o deja la clase vacía, si era la última dummy)
+function quitarSerie(s) {
+  if (imputacion.dummy && imputacion.dummy.serieId === s.id) imputacion.dummy = { ...imputacion.dummy, serieId: null };
+  guardarActiva();
+  const hermanas = seriesDeClase(claseDe(s));
+  const posicion = hermanas.indexOf(s);
+  series = series.filter((x) => x !== s);
+  const quedan = hermanas.filter((x) => x !== s);
+  const eraActiva = activa === s;
+  if (eraActiva) activa = quedan.length ? quedan[Math.max(0, posicion - 1)] : seriesNumericas()[0];
+  if (vista === s.id) vista = quedan.length ? activa.id : null;
+  if (vista === "todas" && quedan.length < 2) vista = quedan.length ? quedan[0].id : null;   // con una sola ya no hay "Todas"
+  if (eraActiva) aplicarSerie(activa);   // después de cambiar la vista: al aplicarla se puede repintar
+  renderPestanas();
+  mostrarResueltos();
+  repintar();
+}
+
+// Si era la variable explicada se vacía; si era explicativa, se quita de la lista (el resto de la elección se conserva)
+function olvidarEnImputacion(s) {
   const { metodos, parametros, combinaciones } = imputacion;
   const explicativasRestantes = imputacion.explicativas.filter((id) => id !== s.id);
   if (imputacion.explicada.serieId === s.id) { imputacion = estadoImputacionVacio(); reiniciarExplicada(); }
@@ -460,18 +546,6 @@ function cerrarSerie(s) {
     vistas.add(clave);
     return true;
   });
-  guardarActiva();
-  const posicion = series.indexOf(s);
-  series = series.filter((x) => x !== s);
-  if (activa === s) {
-    activa = series[Math.max(0, posicion - 1)];
-    aplicarSerie(activa);
-  }
-  if (vista === s.id) vista = activa.id;
-  if (series.length < 2) vista = series[0].id; // con una sola serie ya no hay pestaña "Todas"
-  renderPestanas();
-  mostrarResueltos();
-  repintar();
 }
 
 // El menú de "+ Nueva serie" se cierra al pulsar fuera
@@ -488,6 +562,7 @@ document.getElementById("pestanas-series").addEventListener("click", (e) => {
   else if (boton.dataset.accion === "menu-nueva") boton.nextElementSibling.hidden = !boton.nextElementSibling.hidden;
   else if (boton.dataset.accion === "nueva") anadirSerie();
   else if (boton.dataset.accion.startsWith("nueva-")) anadirSerieManual(boton.dataset.accion.slice(6));
+  else if (boton.dataset.accion.startsWith("dummy-")) anadirSerieManual(boton.dataset.accion.slice(6), { dummy: true });
 });
 
 document.getElementById("pestanas-grafica").addEventListener("click", (e) => {

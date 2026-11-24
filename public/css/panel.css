@@ -63,6 +63,23 @@
 .pestanas .tab.activa .cerrar:hover:not(:disabled) { background: var(--grid); }
 .pestanas .anadir-serie { border-color: var(--axis); color: var(--ink); }
 
+/* Selector "Numéricas | Dummy": dos mitades iguales, encima de las pestañas de las series */
+.clases-series {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 14px; padding: 4px;
+  border: 1px solid var(--axis); border-radius: 10px; background: var(--surface-2);
+}
+.clases-series button {
+  width: auto; height: 32px; padding: 0 10px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--ink-2); font-size: 0.9rem;
+}
+.clases-series button:hover:not(.activa) { background: var(--grid); }
+.clases-series button.activa { background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: 0 0 0 1px var(--axis); }
+.clases-series .clase-n {
+  display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 6px; border-radius: 999px;
+  background: var(--grid); color: var(--ink-2); font-size: 0.75rem; font-weight: 650; line-height: 18px;
+}
+.series-vacio { margin: 0 0 12px; }
+
 /* Animación de carga: un círculo que gira delante del texto ("Calculando…") */
 @keyframes girar { to { transform: rotate(360deg); } }
 .cargando { display: flex; align-items: center; gap: 10px; }

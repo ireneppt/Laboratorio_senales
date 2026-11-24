@@ -4,7 +4,7 @@ import numpy as np
 from ..errores import ErrorDeEntrada
 from . import con_explicativas, multiple, simples
 from .metricas import Z_95, evaluar
-from .preparar import alinear, preparar
+from .preparar import Problema, alinear, preparar
 
 # id -> (nombre, grupo, necesita explicativas, función)
 METODOS = {
@@ -38,7 +38,56 @@ def redondear(valor):
     return None if valor is None else round(float(valor), 6)
 
 
-def imputar(y, quitados, explicativas, metodos, comparar_con=()):
+def _salida(salida):
+    """(completa, desviación o None, N series completadas o None), sea cual sea la forma en que la devuelve el método."""
+    completa, desviacion, *resto = salida if isinstance(salida, tuple) else (salida, None)
+    return completa, desviacion, (resto[0] if resto else None)
+
+
+def _por_grupos(funcion, problema, parametros, grupos, por_filas):
+    """Aplica el método a cada grupo de la dummy por separado y junta lo imputado en su sitio.
+
+    Cada grupo solo ve sus propios datos. Los métodos que usan el tiempo (interpolaciones, medias móviles, último
+    valor, media estacional...) reciben la serie entera, con los puntos del otro grupo como si no tuvieran dato y sin
+    tener que imputarlos: así siguen midiendo las distancias en el tiempo real. Los modelos (`por_filas`: regresión,
+    EM, imputación múltiple) reciben solo las filas de su grupo, para que las del otro no entren en sus medias y
+    covarianzas. Un punto sin valor en la dummy no es de ningún grupo y se queda sin imputar."""
+    completa = problema.y.copy()
+    desviacion = muestras = None
+    for valor in (0, 1):
+        del_grupo = grupos == valor
+        if not (del_grupo & problema.objetivo).any():
+            continue                                     # este grupo no tiene nada que imputar
+        if por_filas:
+            filas = np.flatnonzero(del_grupo)
+            sub = Problema(y=problema.y[filas], verdad=problema.verdad[filas], quitado=problema.quitado[filas],
+                           objetivo=problema.objetivo[filas], tramos=[], X=problema.X[filas])
+        else:
+            filas = np.arange(problema.n)
+            sub = Problema(y=np.where(del_grupo, problema.y, np.nan), verdad=problema.verdad, quitado=problema.quitado & del_grupo,
+                           objetivo=problema.objetivo & del_grupo, tramos=problema.tramos, X=problema.X)
+        try:
+            parcial, desv, varias = _salida(funcion(sub, parametros))
+        except ErrorDeEntrada as error:
+            raise ErrorDeEntrada(f"En el grupo con la dummy = {valor}: {error}") from error
+        destino = filas[sub.objetivo]                      # lo que este grupo tenía que imputar
+        origen = np.flatnonzero(sub.objetivo)
+        completa[destino] = parcial[origen]
+        if desv is not None:
+            desviacion = np.full(problema.n, np.nan) if desviacion is None else desviacion
+            desviacion[destino] = desv[origen]
+        if varias is not None:
+            muestras = [completa.copy() for _ in varias] if muestras is None else muestras
+            for k, m in enumerate(varias):
+                muestras[k][destino] = m[origen]
+    if muestras is not None:                               # lo imputado por un grupo sin muestras (no pasa: es el mismo método)
+        for m in muestras:
+            falta = np.isnan(m) & ~np.isnan(completa)
+            m[falta] = completa[falta]
+    return completa, desviacion, muestras
+
+
+def imputar(y, quitados, explicativas, metodos, comparar_con=(), grupos=None, modo_dummy="separar"):
     """Imputa la explicada con cada método pedido y mide sus errores.
 
     y: la explicada (None donde le falta). quitados: tramos [desde, hasta] que se le han quitado para probar.
@@ -47,24 +96,48 @@ def imputar(y, quitados, explicativas, metodos, comparar_con=()):
     Un método puede devolver la serie completada, o (serie completada, desviación de cada predicción) para dar su
     intervalo del 95 %, o además (…, N series completadas): la imputación múltiple, cuyas métricas de estructura se
     calculan en cada una de las N series y se promedian.
+    grupos: la variable dummy (0, 1 o None en cada punto). Cómo se usa lo dice modo_dummy:
+      "separar": cada método imputa cada grupo por separado (también la interpolación lineal de referencia);
+      "explicativa": los métodos con explicativas (regresión, EM, imputación múltiple) la añaden como una explicativa
+      más, para estimar el cambio de nivel cuando vale 1 (como una dummy de la COVID); los demás no la usan.
+    Las métricas se miden siempre sobre la serie entera.
     """
+    if modo_dummy not in ("separar", "explicativa"):
+        raise ErrorDeEntrada("El modo de la dummy tiene que ser «separar» o «explicativa»")
     problema = preparar(y, quitados, explicativas)
     otras = [alinear(serie, problema.n) for serie in comparar_con]
-    referencia = simples.interpolacion(problema) if not np.all(np.isnan(problema.y)) else None
+    dummy = alinear(grupos, problema.n) if grupos is not None else None
+    separar = dummy is not None and modo_dummy == "separar"
+    con_dummy = None                                        # el problema con la dummy como última explicativa
+    if dummy is not None and modo_dummy == "explicativa":
+        con_dummy = Problema(y=problema.y, verdad=problema.verdad, quitado=problema.quitado, objetivo=problema.objetivo,
+                             tramos=problema.tramos, X=np.column_stack([problema.X, dummy]))
+
+    def aplicar(funcion, parametros, usa_explicativas):
+        if separar:
+            return _por_grupos(funcion, problema, parametros, dummy, usa_explicativas)
+        if con_dummy is not None and usa_explicativas:
+            return _salida(funcion(con_dummy, parametros))
+        return _salida(funcion(problema, parametros))
+
+    referencia = None
+    if not np.all(np.isnan(problema.y)):
+        try:
+            referencia = aplicar(simples.interpolacion, {}, False)[0]
+        except ErrorDeEntrada:
+            referencia = None                               # un grupo sin datos: no hay con qué medir la mejora
     resultados = []
     for pedido in metodos:
         identificador = pedido["metodo"]
         if identificador not in METODOS:
             raise ErrorDeEntrada(f"Método de imputación desconocido: {identificador}")
-        nombre, grupo, _, funcion = METODOS[identificador]
+        nombre, grupo, con_explicativas_, funcion = METODOS[identificador]
         fila = {"metodo": identificador, "nombre": nombre, "grupo": grupo}
         try:
-            salida = funcion(problema, pedido.get("parametros") or {})
+            completa, desviacion, muestras = aplicar(funcion, pedido.get("parametros") or {}, con_explicativas_)
         except ErrorDeEntrada as error:
             resultados.append({**fila, "error": str(error)})
             continue
-        completa, desviacion, *resto = salida if isinstance(salida, tuple) else (salida, None)
-        muestras = resto[0] if resto else None                      # las N series completadas, si el método las da
         metricas, por_tramo, sesgos = evaluar(problema, completa, referencia, desviacion, otras, muestras)
         intervalo = None
         if desviacion is not None:

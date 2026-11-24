@@ -1,4 +1,4 @@
-// Imputación, pestaña 3: correlación.
+// Imputación, pestaña 4: correlación.
 // ----- Pestaña 3: Correlación -----
 // Para cada variable explicativa se calcula su relación con la explicada: correlación (Pearson), correlación por
 // orden (Spearman) y R². Solo cuentan los puntos en que las dos series tienen dato y que no se le han quitado a la
@@ -164,7 +164,7 @@ async function actualizarCorrelacion() {
   guardarActiva();
   await Promise.all(series.map(asegurarDatos));
   if (token !== cor.token || !cor.ui.tabla.isConnected) return;
-  imputacion.explicativas = imputacion.explicativas.filter((id) => id !== imputacion.explicada.serieId && series.some((x) => x.id === id));
+  imputacion.explicativas = imputacion.explicativas.filter((id) => id !== imputacion.explicada.serieId && seriesNumericas().some((x) => x.id === id));
   pintarCorrelacion();
 }
 

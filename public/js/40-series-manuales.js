@@ -3,13 +3,16 @@
 // Una serie de este tipo es una serie normal con tipo "manual", un origen ("importar", "escribir" o "dibujar")
 // y su propia lista de valores (null = dato faltante). Cada origen enseña solo su panel.
 const MAX_PUNTOS_MANUAL = 10000;
-const NOMBRE_ORIGEN = { importar: "importada", escribir: "escrita", dibujar: "dibujada" };
+const NOMBRE_ORIGEN = { importar: "importada", escribir: "escrita", dibujar: "dibujada", reglas: "con reglas" };
 const panelManual = document.getElementById("panel-manual");
 const grupos = {
   importar: document.getElementById("grupo-importar"),
   escribir: document.getElementById("grupo-escribir"),
   dibujar: document.getElementById("grupo-dibujar"),
+  reglas: document.getElementById("grupo-reglas"),
 };
+// Eje de las dummy: fijo, con sitio por encima del 1 y por debajo del 0
+const EJE_DUMMY = { yMin: -0.2, yMax: 1.2 };
 // Importar y escribir leen una tabla y dejan elegir la columna: cada uno con su selector y su texto de estado
 const tablaUI = {
   importar: { campo: document.getElementById("importar-col-campo"), selector: document.getElementById("importar-columna"), estado: document.getElementById("importar-estado") },
@@ -38,8 +41,27 @@ function recalcularManual(s) {
 
 function resumenManual(s) {
   const faltan = s.datos.n_faltantes;
-  return `${s.manual.y.length} puntos  ·  serie ${NOMBRE_ORIGEN[s.origen]}` + (faltan ? `  ·  ${faltan} ${faltan === 1 ? "dato faltante" : "datos faltantes"}` : "");
+  const huecos = faltan ? `  ·  ${faltan} ${faltan === 1 ? "dato faltante" : "datos faltantes"}` : "";
+  if (esDummy(s)) {
+    const unos = s.manual.y.filter((v) => v === 1).length, ceros = s.manual.y.filter((v) => v === 0).length;
+    return `${s.manual.y.length} puntos  ·  dummy ${NOMBRE_ORIGEN[s.origen]}  ·  ${unos} con 1 y ${ceros} con 0` + huecos;
+  }
+  return `${s.manual.y.length} puntos  ·  serie ${NOMBRE_ORIGEN[s.origen]}` + huecos;
 }
+
+// En una dummy solo valen 0 y 1: lo demás queda como dato faltante, y se cuenta para avisar
+function binarizar(s) {
+  if (!esDummy(s)) return;
+  let malos = 0;
+  s.manual.y = s.manual.y.map((v) => {
+    if (v === null || v === 0 || v === 1) return v;
+    malos++;
+    return null;
+  });
+  s.manual.noBinarios = malos;
+}
+const avisoNoBinarios = (s) => (esDummy(s) && s.manual.noBinarios
+  ? ` ${s.manual.noBinarios === 1 ? "1 valor no era 0 ni 1 y queda" : `${s.manual.noBinarios} valores no eran 0 ni 1 y quedan`} como dato faltante.` : "");
 
 // ----- Leer texto: una columna de valores, o una tabla (copiada de Excel o de un CSV) -----
 // Devuelve { nombres, datos } con datos[fila][columna] = número o null.
@@ -76,8 +98,15 @@ function interpretarTexto(texto) {
 }
 
 // Qué columna usar por defecto: la primera que sea en su mayoría numérica, saltándose un índice 0, 1, 2...
-function columnaPorDefecto(tabla) {
+// En una dummy, antes que nada la primera columna que solo tenga ceros y unos.
+function columnaPorDefecto(tabla, dummy = false) {
   const n = tabla.nombres.length;
+  if (dummy) {
+    for (let k = 0; k < n; k++) {
+      const col = tabla.datos.map((f) => f[k]).filter((v) => v !== null);
+      if (col.length && col.every((v) => v === 0 || v === 1)) return k;
+    }
+  }
   const candidatas = [];
   for (let k = 0; k < n; k++) {
     const col = tabla.datos.map((f) => f[k]);
@@ -96,6 +125,7 @@ function columnaPorDefecto(tabla) {
 function ajustarEjeY(s) {
   const valores = s.manual.y.filter((v) => v !== null);
   s.manual.baseY = null;
+  if (esDummy(s)) { Object.assign(s.manual, EJE_DUMMY); return; }
   if (valores.length === 0) { s.manual.yMin = 0; s.manual.yMax = 100; return; }
   const minimo = Math.min(...valores), maximo = Math.max(...valores);
   const margen = (maximo - minimo) * 0.1 || Math.abs(maximo) * 0.1 || 1;
@@ -119,7 +149,7 @@ function pintarPanelManual(s, escribirTexto = true) {
     }
     const archivo = s.origen === "importar" && s.manual.archivo ? `${s.manual.archivo}: ` : "";
     ui.estado.textContent = (s.origen === "importar" && !s.manual.archivo) ? "" : archivo + resumen
-      + (s.manual.avisoCorte ? ` Se usaron solo los primeros ${MAX_PUNTOS_MANUAL}.` : "");
+      + (s.manual.avisoCorte ? ` Se usaron solo los primeros ${MAX_PUNTOS_MANUAL}.` : "") + avisoNoBinarios(s);
   }
   if (s.origen === "escribir" && escribirTexto) textoManual.value = s.manual.y.every((v) => v === null) ? "" : textoDe(s);
   if (s.origen === "dibujar" && escribirTexto) textoDibujo.value = s.manual.y.every((v) => v === null) ? "" : textoDe(s);
@@ -147,11 +177,12 @@ function leerTexto(s, texto, ajustarEje) {
     s.manual.tabla = null;
   } else {
     s.manual.tabla = tabla;
-    if (!(s.manual.col < tabla.nombres.length) || ajustarEje) s.manual.col = columnaPorDefecto(tabla);
+    if (!(s.manual.col < tabla.nombres.length) || ajustarEje) s.manual.col = columnaPorDefecto(tabla, esDummy(s));
     y = tabla.datos.map((f) => f[s.manual.col]);
   }
   s.manual.avisoCorte = y.length > MAX_PUNTOS_MANUAL;
   s.manual.y = y.slice(0, MAX_PUNTOS_MANUAL);
+  binarizar(s);
   if (ajustarEje) ajustarEjeY(s);
   cambioManual(s, false);
 }
@@ -183,6 +214,7 @@ for (const origen of ["importar", "escribir"]) {
     const s = activa;
     s.manual.col = Number(tablaUI[origen].selector.value);
     s.manual.y = s.manual.tabla.datos.map((f) => f[s.manual.col]).slice(0, MAX_PUNTOS_MANUAL);
+    binarizar(s);
     ajustarEjeY(s);
     cambioManual(s, origen === "escribir");
   });
@@ -377,6 +409,24 @@ function marcar(e) {
   // Fuera del dibujo el eje crece poco a poco: más rápido cuanto más lejos esté el cursor del borde.
   // El trazo se queda pegado al borde, no en el valor al que apunta el cursor (que se escaparía al crecer el eje).
   const m = s.manual;
+  if (esDummy(s)) {
+    // en una dummy el eje no crece y cada punto toma 0 o 1, lo que esté más cerca del cursor
+    const v01 = (v) => (v >= 0.5 ? 1 : 0);
+    const valor = pos.exceso > 0 ? 1 : pos.exceso < 0 ? 0 : v01(pos.v);
+    const y = m.y;
+    if (trazo && Math.abs(pos.i - trazo.i) > 1) {
+      const paso = Math.sign(pos.i - trazo.i);
+      for (let k = trazo.i + paso; k !== pos.i; k += paso) y[k] = valor;
+    }
+    y[pos.i] = valor;
+    trazo = pos;
+    recalcularManual(s);
+    if (!repintadoPendiente) {
+      repintadoPendiente = true;
+      requestAnimationFrame(() => { repintadoPendiente = false; pintar(); });
+    }
+    return;
+  }
   if (pos.exceso !== 0) {
     const ahora = performance.now();
     const dt = Math.min(ahora - (ultimoCrecimiento ?? ahora - 16), 100) / 1000;
@@ -460,22 +510,45 @@ function mostrarModo(s) {
   form.classList.toggle("es-manual", esManual(s));
   panelManual.hidden = !esManual(s);
   for (const [origen, grupo] of Object.entries(grupos)) grupo.hidden = !(esManual(s) && s.origen === origen);
+  document.getElementById("manual-ejes").hidden = esDummy(s);   // el eje de una dummy es fijo
   herramientaDibujo = esDibujada(s) ? "pincel" : null;   // las dibujadas arrancan con el pincel
   dibujando = herramientaDibujo !== null;
   actualizarBarraDibujo();
   if (esManual(s)) pintarPanelManual(s);
+  if (esDummy(s) && s.origen === "reglas") pintarPanelReglas(s);
 }
 
-function anadirSerieManual(origen) {
+// Nombre libre para una dummy nueva: "Dummy 1", "Dummy 2"...
+function nombreDummyLibre() {
+  const usados = new Set(series.map(nombreDe));
+  let k = 1;
+  while (usados.has(`Dummy ${k}`)) k++;
+  return `Dummy ${k}`;
+}
+
+// Cuántos puntos tiene una dummy nueva: los de la variable explicada, o los de la primera serie numérica con datos
+function puntosParaDummy() {
+  const base = serieExplicada() || seriesNumericas().find((x) => x.datos);
+  return base && base.datos ? base.datos.y.length : 100;
+}
+
+function anadirSerieManual(origen, { dummy = false } = {}) {
   guardarActiva();
   const s = nuevaSerie();
   s.tipo = "manual";
   s.origen = origen;
-  s.nombre = `Serie ${NOMBRE_ORIGEN[origen]} ${s.id}`.slice(0, 30);
-  s.manual = { y: Array(100).fill(null), yMin: 0, yMax: 100, col: 0, tabla: null, archivo: "", avisoCorte: false };
+  s.nombre = dummy ? nombreDummyLibre() : `Serie ${NOMBRE_ORIGEN[origen]} ${s.id}`.slice(0, 30);
+  const n = dummy ? puntosParaDummy() : 100;
+  s.manual = { y: Array(n).fill(null), yMin: 0, yMax: 100, col: 0, tabla: null, archivo: "", avisoCorte: false };
   s.periodo = periodoVacio();
+  if (dummy) {
+    s.dummy = true;
+    Object.assign(s.manual, EJE_DUMMY);
+    if (origen === "reglas") { s.reglas = reglasIniciales(n); s.manual.y = valoresDeReglas(s).y; }
+  }
   recalcularManual(s);
   series.push(s);
+  claseSeries = claseDe(s);
   activa = s;
   aplicarSerie(s);
   if (vista !== "todas" || origen === "dibujar") vista = s.id; // dibujar necesita ver solo esta serie

@@ -40,8 +40,14 @@
 
     <div class="layout" id="fase-series">
       <aside class="panel">
+        <!-- Dos clases de series: las numéricas y las dummy (0 y 1), cada una con sus pestañas -->
+        <div class="clases-series" id="clases-series" role="tablist" aria-label="Clase de series">
+          <button type="button" data-clase="numerica" role="tab">Numéricas <span class="clase-n"></span></button>
+          <button type="button" data-clase="dummy" role="tab">Dummy <span class="clase-n"></span></button>
+        </div>
         <!-- Una pestaña por serie: cada una guarda su propia configuración -->
         <div class="pestanas" id="pestanas-series" role="tablist" aria-label="Series"></div>
+        <p class="ayuda series-vacio" id="series-vacio" hidden>No hay ninguna variable dummy.</p>
 
         <form id="controls">
           <fieldset>
@@ -346,7 +352,7 @@
             <label>Número de puntos
               <input type="number" id="manual-n" value="100" min="2" max="10000" step="1">
             </label>
-            <div class="rejilla2">
+            <div class="rejilla2" id="manual-ejes">
               <label>Eje Y: mínimo
                 <input type="number" id="manual-ymin" value="0" step="any">
               </label>
@@ -360,6 +366,67 @@
             <div class="botones-manual">
               <button type="button" id="manual-borrar">Vaciar</button>
             </div>
+          </fieldset>
+
+          <!-- Solo para las dummy: los ceros y unos salen de una regla -->
+          <fieldset id="grupo-reglas" hidden>
+            <legend>Crear con reglas</legend>
+            <label>Regla
+              <select id="reglas-tipo">
+                <option value="escalon">Escalón: desde un punto en adelante</option>
+                <option value="pulso">Pulso: entre dos puntos</option>
+                <option value="periodica">Periódica</option>
+                <option value="tramos">Por tramos</option>
+                <option value="umbral">Según otra serie</option>
+              </select>
+            </label>
+            <label id="reglas-n-campo">Número de puntos
+              <input type="number" id="reglas-n" min="2" max="10000" step="1">
+            </label>
+            <div id="reglas-cambio" class="rejilla2">
+              <label>Vale 1 desde el punto
+                <input type="number" id="reglas-desde" min="0" max="9999" step="1">
+              </label>
+              <label id="reglas-hasta-campo">Hasta el punto (incluido)
+                <input type="number" id="reglas-hasta" min="0" max="9999" step="1">
+              </label>
+            </div>
+            <div id="reglas-periodica">
+              <div class="rejilla2">
+                <label>Se repite cada (puntos)
+                  <input type="number" id="reglas-periodo" min="2" max="10000" step="1">
+                </label>
+                <label>Puntos seguidos con 1
+                  <input type="number" id="reglas-duracion" min="1" max="10000" step="1">
+                </label>
+              </div>
+              <label>El primer 1, en el punto
+                <input type="number" id="reglas-inicio" min="0" max="9999" step="1">
+              </label>
+            </div>
+            <label id="reglas-tramos">Tramos con 1 (uno por línea: «10-20», o un solo punto)
+              <textarea id="reglas-lista" rows="5" spellcheck="false" placeholder="10-20&#10;45&#10;80-95"></textarea>
+            </label>
+            <div id="reglas-umbral">
+              <label>Serie
+                <select id="reglas-serie"></select>
+              </label>
+              <div class="rejilla2">
+                <label>Vale 1 si es
+                  <select id="reglas-comparacion">
+                    <option value="mayor">mayor que</option>
+                    <option value="menor">menor que</option>
+                  </select>
+                </label>
+                <label>Valor
+                  <input type="number" id="reglas-valor" step="any">
+                </label>
+              </div>
+            </div>
+            <label class="toggle opcion">
+              <input type="checkbox" class="alea" id="reglas-invertir"> Invertir (los 1 pasan a 0 y los 0 a 1)
+            </label>
+            <small class="ayuda" id="reglas-estado"></small>
           </fieldset>
         </section>
       </aside>
@@ -430,10 +497,12 @@
   <script src="js/20-series.js"></script>
   <script src="js/30-grafica.js"></script>
   <script src="js/40-series-manuales.js"></script>
+  <script src="js/42-dummies.js"></script>
   <script src="js/45-componentes.js"></script>
   <script src="js/50-fases.js"></script>
   <script src="js/51-ayuda.js"></script>
   <script src="js/60-explicada.js"></script>
+  <script src="js/62-dummy.js"></script>
   <script src="js/70-explicativas.js"></script>
   <script src="js/80-correlacion.js"></script>
   <script src="js/82-resultados.js"></script>

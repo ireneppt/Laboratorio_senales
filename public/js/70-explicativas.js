@@ -1,11 +1,11 @@
-// Imputación, pestaña 2: variables explicativas.
+// Imputación, pestaña 3: variables explicativas.
 // ----- Pestaña 2: Variables explicativas -----
 // Se eligen, de entre las demás series del proyecto, las que se usarán como datos de entrada. Cada candidata dice
 // si sirve para los huecos de la explicada (cobertura) y si es compatible (longitud, datos propios que faltan).
 // En el proyecto solo se guarda cuáles se eligieron.
 const expl = { ui: {}, token: 0, arrastrando: null, encima: null, normalizacion: "real", detalleAbierto: true };
 
-const candidatasExplicativas = () => series.filter((x) => x.id !== imputacion.explicada.serieId);
+const candidatasExplicativas = () => seriesNumericas().filter((x) => x.id !== imputacion.explicada.serieId);
 const explicativasElegidas = () => imputacion.explicativas.map((id) => series.find((x) => x.id === id)).filter(Boolean);
 
 // Lo que hay que imputar de la explicada: lo que ya le faltaba y lo que se le ha quitado
@@ -105,7 +105,7 @@ async function actualizarExplicativas() {
   await Promise.all(series.map(asegurarDatos));
   if (token !== expl.token || !expl.ui.lista.isConnected) return;
   // lo elegido que ya no existe, o que ahora es la explicada, se quita
-  imputacion.explicativas = imputacion.explicativas.filter((id) => id !== imputacion.explicada.serieId && series.some((x) => x.id === id));
+  imputacion.explicativas = imputacion.explicativas.filter((id) => id !== imputacion.explicada.serieId && seriesNumericas().some((x) => x.id === id));
   await refrescarExplicativas();
 }
 
@@ -332,7 +332,7 @@ async function pintarGraficaExplicativas(obj) {
 
 // ----- Cambios -----
 function cambiarExplicativas(ids) {
-  const nuevas = [...new Set(ids)].filter((id) => id !== imputacion.explicada.serieId && series.some((x) => x.id === id));
+  const nuevas = [...new Set(ids)].filter((id) => id !== imputacion.explicada.serieId && seriesNumericas().some((x) => x.id === id));
   if (JSON.stringify(nuevas) === JSON.stringify(imputacion.explicativas)) return;
   imputacion.explicativas = nuevas;
   cambioImputacion();

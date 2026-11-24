@@ -4,7 +4,7 @@
 // (con las semillas, así que sale idéntica); de las manuales, sus valores. Nada de lo que es solo de pantalla
 // (pestaña abierta, zoom, secciones plegadas) forma parte del proyecto.
 const FORMATO = "laboratorio-senales";
-const VERSION_FORMATO = 7;          // sube cuando cambie el formato; MIGRACIONES[n] pasa de la versión n a la n+1
+const VERSION_FORMATO = 8;          // sube cuando cambie el formato; MIGRACIONES[n] pasa de la versión n a la n+1
 const MIGRACIONES = {
   1: (doc) => ({ ...doc, version: 2, imputacion: estadoImputacionVacio() }), // v2 añade la fase de imputación
   2: (doc) => ({ ...doc, version: 3, imputacion: { ...doc.imputacion, explicativas: [] } }), // v3 añade las variables explicativas
@@ -22,6 +22,7 @@ const MIGRACIONES = {
     return { ...doc, version: 6, imputacion: { ...doc.imputacion, metodos, combinaciones: [{ id: 1, explicativas: null }] } };
   },
   6: (doc) => ({ ...doc, version: 7 }), // v7: las series manuales guardan su periodo estacional (las anteriores lo calculan al abrirse)
+  7: (doc) => ({ ...doc, version: 8 }), // v8: variables dummy (series manuales con "dummy": true; las de antes son todas numéricas)
 };
 const ID_BORRADOR = "__borrador__"; // copia automática del trabajo sin guardar, por si se cierra la página
 const NOMBRE_SIN_TITULO = "Proyecto sin título";
@@ -80,6 +81,9 @@ function serializarSeries(paraComparar = false) {
   guardarActiva();
   return series.map((s) => {
     const comun = { id: s.id, nombre: s.nombre, slot: s.slot, color: s.color };
+    if (esDummy(s)) {
+      return { ...comun, tipo: "manual", dummy: true, origen: s.origen, manual: { y: s.manual.y, col: s.manual.col, archivo: s.manual.archivo }, ...(s.reglas ? { reglas: s.reglas } : {}) };
+    }
     const periodo = paraComparar && s.periodo && s.periodo.estado !== "confirmado" ? undefined : s.periodo;
     return esManual(s)
       ? { ...comun, tipo: "manual", origen: s.origen, manual: { y: s.manual.y, yMin: s.manual.yMin, yMax: s.manual.yMax, col: s.manual.col, archivo: s.manual.archivo, periodo } }
@@ -116,7 +120,17 @@ function serieDesdeGuardada(g) {
     id, nombre: String(g.nombre ?? "").slice(0, 30) || "Serie " + id, slot,
     color: g.color ?? colorInicial(slot), descomponer: false, estado: estadoDesdeGuardado(g.estado ?? {}), datos: null, incluidas: [],
   };
-  if (g.tipo === "manual") {
+  if (g.tipo === "manual" && g.dummy === true) {
+    const m = g.manual ?? {};
+    const y = (Array.isArray(m.y) ? m.y : []).slice(0, MAX_PUNTOS_MANUAL).map((v) => (v === 0 || v === 1 ? v : null));
+    s.tipo = "manual";
+    s.dummy = true;
+    s.origen = ["importar", "escribir", "dibujar", "reglas"].includes(g.origen) ? g.origen : "escribir";
+    s.manual = { y: y.length >= 2 ? y : Array(100).fill(null), ...EJE_DUMMY, col: Number.isInteger(m.col) ? m.col : 0, tabla: null, archivo: String(m.archivo ?? ""), avisoCorte: false };
+    s.periodo = periodoVacio();
+    if (s.origen === "reglas") s.reglas = { ...reglasIniciales(s.manual.y.length), ...(g.reglas && typeof g.reglas === "object" ? g.reglas : {}) };
+    recalcularManual(s);
+  } else if (g.tipo === "manual") {
     const m = g.manual ?? {};
     const y = (Array.isArray(m.y) ? m.y : []).slice(0, MAX_PUNTOS_MANUAL).map((v) => (typeof v === "number" && Number.isFinite(v) ? v : null));
     s.tipo = "manual";
@@ -139,7 +153,7 @@ function validarDoc(doc) {
   if (!doc || typeof doc !== "object" || doc.formato !== FORMATO) throw new Error("Este archivo no es un proyecto del laboratorio de señales.");
   if (!Number.isInteger(doc.version) || doc.version < 1) throw new Error("El archivo no indica su versión.");
   if (doc.version > VERSION_FORMATO) throw new Error("Este proyecto es de una versión más nueva del laboratorio. Actualiza la página para abrirlo.");
-  if (!Array.isArray(doc.series) || doc.series.length === 0) throw new Error("El proyecto no tiene ninguna serie.");
+  if (!Array.isArray(doc.series) || !doc.series.some((g) => g && g.dummy !== true)) throw new Error("El proyecto no tiene ninguna serie.");
   while (doc.version < VERSION_FORMATO) { doc = MIGRACIONES[doc.version](doc); }
   return doc;
 }
@@ -151,7 +165,10 @@ function reemplazarSeries(guardadas) {
   series = guardadas.map(serieDesdeGuardada);
   const mapa = {};
   guardadas.forEach((g, i) => { if (g.id !== undefined) mapa[g.id] = series[i].id; });
-  activa = series[0];
+  for (const s of series) if (s.reglas && s.reglas.serieId != null) s.reglas.serieId = mapa[s.reglas.serieId] ?? null;   // la serie de la regla "según otra serie"
+  claseSeries = "numerica";
+  ultimaDeClase.numerica = ultimaDeClase.dummy = null;
+  activa = seriesNumericas()[0];
   vista = activa.id;
   aplicarSerie(activa);
   renderPestanas();
@@ -176,6 +193,8 @@ function proyectoNuevo() {
   contadorSeries = 0;
   series = [];
   series.push(nuevaSerie());
+  claseSeries = "numerica";
+  ultimaDeClase.numerica = ultimaDeClase.dummy = null;
   activa = series[0];
   vista = activa.id;
   aplicarSerie(activa);

@@ -10,7 +10,7 @@ const PARAMETROS_IMPUTACION_INICIALES = () => ({
   re_semilla: 42,   // regresión estocástica: semilla
   mi_n: 5, mi_iteraciones: 100, mi_semilla: 42, mi_combinar: "media",   // imputación múltiple: N, iteraciones, semilla y cómo se combinan
 });
-const estadoImputacionVacio = () => ({ explicada: { serieId: null, quitados: [] }, explicativas: [], combinaciones: [{ id: 1, explicativas: null }], metodos: {}, seleccion: null, parametros: PARAMETROS_IMPUTACION_INICIALES() });
+const estadoImputacionVacio = () => ({ explicada: { serieId: null, quitados: [] }, dummy: { serieId: null, modo: "explicativa" }, explicativas: [], combinaciones: [{ id: 1, explicativas: null }], metodos: {}, seleccion: null, parametros: PARAMETROS_IMPUTACION_INICIALES() });
 let imputacion = estadoImputacionVacio();
 
 const exp = {
@@ -212,8 +212,7 @@ function pintarLista() {
   const lista = exp.ui.lista;
   lista.replaceChildren();
   const c = colores();
-  if (series.length === 0) return;
-  for (const serie of series) {
+  for (const serie of seriesNumericas()) {   // las dummy tienen su propia pestaña
     const li = document.createElement("li");
     li.className = "exp-serie" + (serie.id === imputacion.explicada.serieId ? " usada" : "");
     li.draggable = true;
@@ -895,7 +894,7 @@ function enlazarExplicada() {
     const id = idDelEvento(e);
     exp.encima = null;
     exp.arrastrando = null;
-    if (id && series.some((x) => x.id === id)) cambiarExplicada(id); else pintarCampo();
+    if (id && seriesNumericas().some((x) => x.id === id)) cambiarExplicada(id); else pintarCampo();
   });
   u.campo.addEventListener("click", (e) => {
     if (e.target.closest("[data-accion=quitar-serie]")) cambiarExplicada(null);

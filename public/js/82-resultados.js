@@ -1,4 +1,4 @@
-// Imputación, pestaña 4: imputación y resultados.
+// Imputación, pestaña 5: imputación y resultados.
 // Se imputa la variable explicada con los métodos elegidos (el cálculo está en Python, ruta /api/imputar) y se mide
 // su error contra el valor real de lo que se quitó en la pestaña 1. Se reparte en sub-pestañas según con qué se
 // imputa: "Sin explicativas", "Solo X" (una por explicativa), una o varias "Multivariante" (combinaciones de explicativas a
@@ -611,6 +611,30 @@ function seccionesAyudaImputacion() {
       ["Mejor valor", "En las tablas, la mejor cifra de cada columna va en negrita: en unas es la menor (los errores), en otras la mayor (R², mejora) y en otras la más cercana a 1 (razón de varianzas). Cada métrica lo dice en su explicación."],
       ["Pestañas", "«Sin explicativas» usa solo la propia serie. «Solo X» usa una explicativa. «Multivariante» usa varias a la vez. «Comparación» junta en una tabla lo que hayas marcado en las demás."],
     ],
+  }, {
+    id: "i-dummy", grupo: "Variable dummy", titulo: "Qué hace",
+    intro: "Una serie de 0 y 1 (se crea en la fase Series, pestaña «Dummy») que marca, por ejemplo, desde cuándo cambia la serie, como la COVID. Se elige en la pestaña «Variable dummy», y en «Cómo se usa» se decide de cuál de las dos formas entra en la imputación. Los errores (MAE, RMSE…) se miden siempre sobre la serie entera, así que se pueden comparar con y sin dummy.",
+    entradas: [
+      ["Como explicativa (cambio de nivel)", "El modo por defecto. La dummy entra como una explicativa más, pero solo en los métodos que usan explicativas, y solo en las ventanas «Solo X» y «Multivariante» («Sin explicativas» no tiene modelos). Todos los datos, de antes y de después del cambio, sirven para estimar la relación con las explicativas; la dummy solo añade el salto de nivel."],
+      ["· Regresión", "Ajusta y = a + b·X + c·dummy. El coeficiente c es cuánto sube o baja el nivel cuando la dummy vale 1 (por ejemplo, el salto de la COVID)."],
+      ["· Regresión estocástica", "Lo mismo, más su ruido aleatorio."],
+      ["· EM e imputación múltiple", "La añaden a las columnas con las que estiman medias y covarianzas. Funciona, pero es una aproximación: suponen una normal conjunta, y una dummy no lo es."],
+      ["· Media, mediana, interpolaciones, medias móviles, estacional", "No cambian nada: no usan explicativas."],
+      ["Separar por grupos", "Todos los métodos imputan los puntos con dummy = 0 usando solo los datos con 0, y los de dummy = 1 usando solo los datos con 1."],
+      ["· Media y mediana", "La media de antes rellena los huecos de antes, y la de después, los de después."],
+      ["· Interpolaciones y medias móviles", "No cruzan el cambio: un hueco justo después de la COVID no se rellena uniendo con datos de antes. Ven la serie entera sin los datos del otro grupo, así que miden las distancias (y el periodo, en la media estacional) en el tiempo real."],
+      ["· Regresión, EM e imputación múltiple", "Un modelo distinto antes y después, ajustado solo con las filas de su grupo: puede cambiar el nivel y también la relación con las explicativas. Necesita bastantes datos a cada lado."],
+      ["Cuál usar", "En un caso tipo COVID con explicativas, «Como explicativa»: es lo habitual, aprovecha todos los datos y solo estima el salto. Sin explicativas, o si crees que después del cambio también cambió la relación con ellas, «Separar»."],
+      ["¿Ayuda la dummy?", "Compara la tabla de resultados con «Sin dummy» y con la dummy elegida: si baja el error en los tramos quitados alrededor del cambio, aporta. La pestaña de resultados dice arriba qué dummy y qué modo se están usando, y la Selección imputa la serie final con ellos."],
+    ],
+  }, {
+    id: "i-dummy-pestana", grupo: "Variable dummy", titulo: "Comprobaciones y pruebas",
+    entradas: [
+      ["Comprobación", "Avisa si la dummy no tiene los mismos puntos que la explicada; si le faltan valores (esos puntos no son de ningún grupo y se quedan sin imputar; «Rellenar con el valor anterior» los completa); si solo tiene unos o solo ceros; en «Como explicativa», si en los datos conocidos de la explicada siempre vale lo mismo (el modelo no puede estimar el salto y la ignora) o si no hay explicativas elegidas; y en «Separar», si un grupo tiene que imputar con menos de 5 datos conocidos."],
+      ["Grupos", "Para cada grupo: cuántos puntos tiene, cuántos datos conocidos de la explicada, cuántos quitaste para probar y cuántos le faltaban."],
+      ["¿Cambia la explicada entre grupos?", "La media de cada grupo y la diferencia (1 − 0), con su intervalo del 95 % de Welch (no supone varianzas iguales). Si el intervalo no incluye el 0, la explicada es distinta en cada grupo. Es orientativo: en una serie temporal los puntos seguidos no son independientes, y si la serie tiene tendencia la diferencia mezcla la tendencia con el salto (el salto puro lo estima la regresión con la dummy)."],
+      ["¿Faltan más datos en un grupo?", "Chi-cuadrado de la tabla «falta o no» × «dummy 1 o 0», con los datos que de verdad le faltan a la explicada (no los que quitaste para probar). Con p < 0,05, que falte un dato depende de la dummy. Si algún valor esperado de la tabla es menor que 5, la prueba es poco fiable."],
+    ],
   }];
   for (const b of BLOQUES_METRICAS) {
     secciones.push({ id: `i-metricas-${b.id}`, grupo: "Métricas", titulo: b.titulo, intro: b.explicacion, entradas: b.metricas.map((m) => [m.texto, m.ayuda]) });
@@ -640,7 +664,7 @@ function seccionesAyudaImputacion() {
       ["Ver todas", "La tabla enseña las 5 mejores; «Ver las N combinaciones» despliega todas las probadas."],
       ["Ordenar", "Por defecto va por RMSE. Pulsa la cabecera RMSE, MAE o R² ajustado para ordenar por esa columna (con la flecha ves el sentido); pulsa otra vez para invertir. La etiqueta «mejor» marca la mejor según la columna elegida."],
       ["Cómo valida", "Mide el error sobre los tramos que quitaste, igual que la tabla de resultados: el RMSE y el MAE de una combinación coinciden con los de su fila «Regresión». Si no has quitado tramos con valor real, esconde bloques seguidos de los datos conocidos y los predice con un modelo ajustado con el resto; entonces el RMSE no coincide con el de la tabla. Como se elige y se mide con los mismos puntos, el error sale algo optimista. El R² ajustado se calcula sobre los mismos datos con los que se ajusta, por eso puede no coincidir con el orden."],
-      ["Resumen", "La última pestaña (con 2 o más combinaciones): una tabla que compara todas las combinaciones, con los métodos que has marcado en cada una."],
+      ["Resumen", "La última pestaña (con 2 o más combinaciones): una tabla que compara todas las combinaciones, con los métodos que has marcado en cada una. La lista de métodos de la izquierda sigue ahí y actúa sobre todas las combinaciones a la vez; una casilla a medias es que solo está marcado en algunas."],
       ["Empezar de cero", "Quita todas las combinaciones y sus métodos marcados."],
       ["Ojo", "El orden de Stepwise vale solo para la regresión: con EM o imputación múltiple puede ser otro."],
     ],
@@ -818,7 +842,7 @@ async function actualizarResultados() {
   await Promise.all(series.map(asegurarDatos));
   if (token !== resImp.token || !resImp.ui.metodos.isConnected) return;
   // lo elegido que ya no existe, o que ahora es la explicada, se quita
-  imputacion.explicativas = imputacion.explicativas.filter((id) => id !== imputacion.explicada.serieId && series.some((x) => x.id === id));
+  imputacion.explicativas = imputacion.explicativas.filter((id) => id !== imputacion.explicada.serieId && seriesNumericas().some((x) => x.id === id));
   // lo elegido en ventanas que ya no existen (explicativas quitadas) se olvida
   const validas = new Set(["sin", ...imputacion.combinaciones.map((c) => `multi:${c.id}`), ...imputacion.explicativas.map((id) => `solo:${id}`)]);
   for (const clave of Object.keys(imputacion.metodos)) if (!validas.has(clave)) delete imputacion.metodos[clave];
@@ -831,7 +855,7 @@ function pintarSubpestanas() {
   const barra = resImp.ui.subpestanas;
   const actual = subActual();
   const lista = subpestanasImputacion();
-  resImp.ui.raiz.classList.toggle("res-ancha", esComparativa(actual));   // la comparación y el resumen no usan la lista de métodos
+  resImp.ui.raiz.classList.toggle("res-ancha", actual.id === "comparacion");   // la comparación no usa la lista de métodos (el resumen sí)
   if (esMultivariante(actual)) resImp.multiActiva = actual.id;
   barra.replaceChildren();
   let grupoPuesto = false;
@@ -918,13 +942,15 @@ function pintarMetodosImputacion() {
   const cajaExplicativas = resImp.ui.explicativas;
   cajaExplicativas.replaceChildren();
   cajaExplicativas.hidden = !sub.combinacion;
-  if (esComparativa(sub)) return;
+  if (sub.id === "comparacion") return;
   if (sub.vacia) { resImp.ui.ayudaLateral.textContent = ""; return; }
   const visibles = metodosDeSub(sub);
   const sinExplicativas = sub.id === "sin";
   resImp.ui.ayudaLateral.textContent = sinExplicativas
     ? "Marca los que quieras comparar: todos se calculan sobre los mismos huecos."
-    : "Marca los que quieras comparar. La interpolación lineal se añade siempre como referencia.";
+    : sub.resumen
+      ? "Lo que marques o desmarques aquí se aplica a todas las combinaciones. Una casilla a medias es que solo está marcado en algunas. La interpolación lineal se añade siempre como referencia."
+      : "Marca los que quieras comparar. La interpolación lineal se añade siempre como referencia.";
   if (sub.combinacion) {
     const encabezado = document.createElement("span");
     encabezado.className = "res-explicativas-titulo";
@@ -947,7 +973,6 @@ function pintarMetodosImputacion() {
   }
   const familias = FAMILIAS_IMPUTACION.map((f) => ({ ...f, lista: METODOS_IMPUTACION.filter((m) => f.metodos.includes(m.id) && visibles.includes(m.id)) }))
     .filter((f) => f.lista.length);
-  const elegidos = elegidosDe(sub.id);
   for (const familia of familias) {
     // cerrada salvo que se haya abierto (o que sea la única); en la cabecera, cuántos hay marcados
     const bloque = document.createElement("details");
@@ -955,7 +980,7 @@ function pintarMetodosImputacion() {
     bloque.dataset.familia = familia.id;
     bloque.open = familias.length === 1 || resImp.familiasAbiertas.has(familia.id);
     const resumen = document.createElement("summary");
-    const cuantos = familia.lista.filter((m) => elegidos.includes(m.id)).length;
+    const cuantos = familia.lista.filter((m) => estadoDeMarca(sub, m.id) !== "ninguna").length;
     const cuenta = document.createElement("small");
     cuenta.className = cuantos ? "con-marcados" : "";
     cuenta.textContent = `${cuantos} de ${familia.lista.length}`;
@@ -975,7 +1000,9 @@ function pintarMetodosImputacion() {
       casilla.type = "checkbox";
       casilla.className = "alea";
       casilla.dataset.metodo = m.id;
-      casilla.checked = elegidosDe(sub.id).includes(m.id);
+      const marca = estadoDeMarca(sub, m.id);
+      casilla.checked = marca === "todas";
+      casilla.indeterminate = marca === "algunas";          // en el Resumen: marcado solo en algunas combinaciones
       etiqueta.append(casilla, ` ${m.nombre}`);
       tarjeta.append(etiqueta);
       for (const d of PARAMETROS_DE_METODO[m.id] || []) tarjeta.append(campoDeParametro(d, m));
@@ -985,7 +1012,7 @@ function pintarMetodosImputacion() {
   if (sinExplicativas && !explicativasConDatos().length) {
     const nota = document.createElement("p");
     nota.className = "ayuda";
-    nota.textContent = "Elige variables explicativas en la pestaña 2 para probar también la regresión (simple o estocástica), el EM y la imputación múltiple.";
+    nota.textContent = "Elige variables explicativas en la pestaña 3 para probar también la regresión (simple o estocástica), el EM y la imputación múltiple.";
     cont.append(nota);
   }
 }
@@ -1046,6 +1073,10 @@ function alCambiarMetodo(e) {
     ejecutarImputacion();
     return;
   }
+  if (objetivo.dataset.metodo && subActual().resumen) {      // en el Resumen, a todas las combinaciones
+    aplicarMarcas(subActual(), [objetivo.dataset.metodo], objetivo.checked);
+    return;
+  }
   if (objetivo.dataset.metodo) {
     const elegidos = new Set(elegidosDe(subActual().id));
     if (objetivo.checked) elegidos.add(objetivo.dataset.metodo); else elegidos.delete(objetivo.dataset.metodo);
@@ -1069,6 +1100,29 @@ function alCambiarMetodo(e) {
   ejecutarImputacion();
 }
 
+// Las ventanas donde se marcan los métodos de ésta: ella misma o, en el Resumen, todas las combinaciones a la vez
+const ventanasDeMarcas = (sub) => (sub.resumen ? subpestanasImputacion().filter((s) => s.combinacion) : [sub]);
+
+// ¿Está marcado el método en todas esas ventanas, en algunas o en ninguna?
+function estadoDeMarca(sub, idMetodo) {
+  const ventanas = ventanasDeMarcas(sub);
+  const marcadas = ventanas.filter((v) => elegidosDe(v.id).includes(idMetodo)).length;
+  return marcadas === 0 ? "ninguna" : marcadas === ventanas.length ? "todas" : "algunas";
+}
+
+// Marca o desmarca esos métodos en todas las ventanas de la vista (en el Resumen, todas las combinaciones)
+function aplicarMarcas(sub, idsMetodos, marcar) {
+  for (const v of ventanasDeMarcas(sub)) {
+    const elegidos = new Set(elegidosDe(v.id));
+    for (const id of idsMetodos) { if (marcar) elegidos.add(id); else elegidos.delete(id); }
+    const lista = METODOS_IMPUTACION.map((m) => m.id).filter((id) => elegidos.has(id));
+    if (lista.length) imputacion.metodos[v.id] = lista; else delete imputacion.metodos[v.id];
+  }
+  cambioImputacion();
+  pintarMetodosImputacion();
+  ejecutarImputacion();
+}
+
 function cambiarMetodosImputacion(ids) {
   const sub = subActual().id;
   if (JSON.stringify(ids) === JSON.stringify(elegidosDe(sub))) return;
@@ -1082,6 +1136,7 @@ function cambiarMetodosImputacion(ids) {
 
 // "Todos" y "Ninguno" solo afectan a los métodos que se ven en esta sub-pestaña
 function cambiarMetodosVisibles(marcar) {
+  if (subActual().resumen) { aplicarMarcas(subActual(), metodosDeSub(subActual()), marcar); return; }
   const visibles = metodosDeSub(subActual());
   const elegidos = new Set(elegidosDe(subActual().id));
   for (const id of visibles) { if (marcar) elegidos.add(id); else elegidos.delete(id); }
@@ -1099,7 +1154,7 @@ function ejecutarImputacion() {
 async function pedirConjunto(spec, obj, signal) {
   if (!spec.ids.length) return { vacio: true };
   const ids = spec.referencia && !spec.ids.includes(spec.referencia) ? [...spec.ids, spec.referencia] : spec.ids;
-  const texto = JSON.stringify({ y: obj.y, quitados: tramosQuitados(), explicativas: spec.series.map((x) => x.datos.y), metodos: pedidosDe(ids), comparar_con: explicativasConDatos().map((x) => x.datos.y) });
+  const texto = JSON.stringify({ y: obj.y, quitados: tramosQuitados(), explicativas: spec.series.map((x) => x.datos.y), metodos: pedidosDe(ids), comparar_con: explicativasConDatos().map((x) => x.datos.y), grupos: gruposDeDummy(obj.n), modo_dummy: modoDummy() });
   const clave = huellaTexto(texto);
   if (resImp.cache.has(clave)) return resImp.cache.get(clave);
   const respuesta = await fetch("/api/imputar", { method: "POST", headers: { "Content-Type": "application/json" }, body: texto, signal });
@@ -1132,11 +1187,14 @@ async function pedirImputacion() {
   }
   const aImputar = obj.aImputar;
   const quitados = obj.y.filter((v, i) => obj.quitado[i] && v !== null).length;   // los quitados que tienen valor real
-  u.info.textContent = aImputar === 0
+  const conDummy = !dummyElegida() ? "" : modoDummy() === "separar"
+    ? `Con la dummy «${nombreDe(dummyElegida())}»: cada grupo se imputa por separado. `
+    : `Con la dummy «${nombreDe(dummyElegida())}» como explicativa en la regresión, el EM y la imputación múltiple. `;
+  u.info.textContent = conDummy + (aImputar === 0
     ? "Todavía no hay nada que imputar: quita tramos a la explicada en la pestaña 1, o usa una serie con datos faltantes."
     : (quitados > 0
       ? ""
-      : "No has quitado ningún tramo con valor real, así que no se puede medir el error (quita alguno en la pestaña 1).");
+      : "No has quitado ningún tramo con valor real, así que no se puede medir el error (quita alguno en la pestaña 1)."));
 
   const sub = subActual();
   const especificaciones = ventanasDe(sub).map(especificacion).filter((e) => e.ids.length);

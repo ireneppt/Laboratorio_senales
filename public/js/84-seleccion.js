@@ -1,4 +1,4 @@
-// Imputación, pestaña 5: selección.
+// Imputación, pestaña 6: selección.
 // Se elige qué método deja la serie final y se obtiene esa serie: los datos reales, con los huecos que ya tenía la
 // explicada rellenados con el método elegido (los tramos que se quitaron para probar vuelven a su valor real).
 // Los candidatos son los métodos marcados en «Imputación y resultados»; sus errores salen de la misma validación.
@@ -79,7 +79,7 @@ function eleccionEfectiva(filas) {
 // Imputa con el método elegido SIN quitar nada: lo que falta de verdad
 async function calcularFinal(fila, obj, signal) {
   const pedido = pedidosDe([fila.metodo])[0];
-  const cuerpo = JSON.stringify({ y: obj.y, quitados: [], explicativas: (fila.ventana.series || []).map((x) => x.datos.y), metodos: [pedido], comparar_con: [] });
+  const cuerpo = JSON.stringify({ y: obj.y, quitados: [], explicativas: (fila.ventana.series || []).map((x) => x.datos.y), metodos: [pedido], comparar_con: [], grupos: gruposDeDummy(obj.n), modo_dummy: modoDummy() });
   const respuesta = await fetch("/api/imputar", { method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo, signal });
   const datos = await respuesta.json();
   if (!respuesta.ok) throw new Error(typeof datos.detail === "string" ? datos.detail : "El servidor no ha podido imputar con estos datos.");

@@ -37,8 +37,10 @@ function resumen(e, anomaliasAplicadas, faltantes) {
 
 function pintar() {
   const c = colores();
+  if (vista !== "todas" && !series.some((s) => s.id === vista)) vista = null;   // la serie que se veía ya no existe
   const todas = vista === "todas";
-  const visibles = (todas ? series : series.filter((s) => s.id === vista)).filter((s) => s.datos);
+  const visibles = (todas ? seriesDeClase() : series.filter((s) => s.id === vista)).filter((s) => s.datos);
+  const dummies = claseSeries === "dummy";
 
   const trazas = [];
   let hayTendencia = false;
@@ -51,8 +53,8 @@ function pintar() {
     const etiqueta = todas ? "%{fullData.name}" : "";
     trazas.push({
       x, y, type: "scatter", mode: "lines", name: nombreDe(s),
-      line: { color, width: 2 },
-      hovertemplate: `<b>%{y:.1f}</b>  ·  punto %{x}<extra>${etiqueta}</extra>`,
+      line: { color, width: 2, shape: esDummy(s) ? "hv" : "linear" },   // una dummy, en escalones
+      hovertemplate: `<b>%{y:${esDummy(s) ? "" : ".1f"}}</b>  ·  punto %{x}<extra>${etiqueta}</extra>`,
     });
     // Datos faltantes: zona sombreada y, si se pide, el valor que tenían (línea de puntos).
     if (!todas && s.datos.huecos && s.datos.huecos.length > 0) {
@@ -94,9 +96,12 @@ function pintar() {
   // Título y resumen
   const titulo = document.getElementById("titulo-grafica");
   const resumenEl = document.getElementById("resumen");
-  if (todas) {
-    titulo.textContent = "Todas las series";
-    resumenEl.textContent = `${series.length} series superpuestas`;
+  if (vista === null) {
+    titulo.textContent = dummies ? "Variables dummy" : "";
+    resumenEl.textContent = "";
+  } else if (todas) {
+    titulo.textContent = dummies ? "Todas las dummy" : "Todas las series";
+    resumenEl.textContent = `${visibles.length} ${dummies ? "dummy" : "series"} superpuestas`;
   } else {
     const s = series.find((x) => x.id === vista);
     titulo.textContent = nombreDe(s);
@@ -111,7 +116,7 @@ function pintar() {
   });
   // Serie manual: con el dibujo activo (o sin datos) los ejes se fijan, para que el cursor siempre
   // corresponda al mismo valor y la gráfica no se mueva mientras se dibuja.
-  const unica = todas ? null : visibles[0];
+  const unica = todas ? null : visibles[0] || null;
   const manual = esManual(unica);
   const enDibujo = manual && dibujando;
   const fijar = enDibujo || (manual && unica.manual.y.every((v) => v === null));
@@ -128,7 +133,9 @@ function pintar() {
       showspikes: true, spikemode: "across", spikesnap: "cursor",
       spikethickness: 1, spikedash: "solid", spikecolor: c.muted,
     },
-    yaxis: { ...eje("Valor"), showline: false, automargin: false, ...ejeY },
+    // las dummy, siempre con el eje de 0 a 1 (con un margen) y solo esas dos marcas
+    yaxis: { ...eje("Valor"), showline: false, automargin: false, ...ejeY,
+      ...(dummies ? { range: [EJE_DUMMY.yMin, EJE_DUMMY.yMax], autorange: false, tickvals: [0, 1] } : {}) },
     hovermode: enDibujo ? false : todas ? "x unified" : "x",
     hoverlabel: { bgcolor: c.surface, bordercolor: c.axis, font: { color: c.ink, family: c.fuente, size: 13 } },
     // Con una sola serie la leyenda sobra, salvo que haya que distinguir la serie de su tendencia.
@@ -158,7 +165,13 @@ function pintarDescomposicion() {
   contDescomposicion.querySelectorAll(".graf-comp").forEach((g) => Plotly.purge(g));
   contDescomposicion.replaceChildren();
 
-  const s = vista === "todas" ? null : series.find((x) => x.id === vista);
+  const s = vista === "todas" ? null : series.find((x) => x.id === vista) || null;
+  if (s && esDummy(s)) {                         // una dummy no tiene componentes
+    botonDescomponer.hidden = true;
+    botonComo.hidden = true;
+    contDescomposicion.hidden = true;
+    return;
+  }
   botonDescomponer.hidden = !s;                  // en "Todas" no hay descomposición
   botonComo.hidden = !s || !esManual(s);         // el "?" explica lo que se estima: solo en las manuales
   if (s && esManual(s)) {                        // las manuales no se generan por bloques: sus componentes se estiman
@@ -231,7 +244,7 @@ function csvDeSeries(lista) {
 }
 
 function seriesParaDescargar() {
-  return (vista === "todas" ? series : series.filter((x) => x.id === vista)).filter((s) => s.datos);
+  return (vista === "todas" ? seriesDeClase() : series.filter((x) => x.id === vista)).filter((s) => s.datos);
 }
 
 botonDescargar.addEventListener("click", () => {
@@ -258,7 +271,7 @@ function pintarAnalisis() {
 
 // Antes de pintar, se piden las series que aún no tienen datos (por ejemplo al abrir "Todas").
 async function repintar() {
-  const necesarias = vista === "todas" ? series : series.filter((s) => s.id === vista);
+  const necesarias = vista === "todas" ? seriesDeClase() : series.filter((s) => s.id === vista);
   await Promise.all(necesarias.filter((s) => !s.datos).map((s) => cargarSerie(s)));
   pintar();
 }
