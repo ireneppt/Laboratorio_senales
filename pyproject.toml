@@ -5,7 +5,7 @@ requires-python = ">=3.12"
 dependencies = ["fastapi", "numpy"]
 
 [project.optional-dependencies]
-dev = ["pytest", "httpx"]
+dev = ["pytest", "httpx", "scipy", "pandas", "statsmodels"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

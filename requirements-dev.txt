@@ -1,3 +1,7 @@
 -r requirements.txt
 pytest
 httpx
+# solo para tests/test_contra_referencias.py (implementaciones de referencia)
+scipy
+pandas
+statsmodels
