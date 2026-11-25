@@ -5,6 +5,7 @@ Uso (desde la raíz del proyecto):
     python benchmark/comparar.py --todo                           # 6 países x 3 explicadas, 20 repeticiones
     python benchmark/comparar.py --paises ES FR --explicadas paro --repeticiones 10
     python benchmark/comparar.py --sin-rivales                    # solo la herramienta (sin statsmodels)
+    C:bScriptspython.exe benchmark/comparar.py --todo --pygrinder --rivales kalman hyperimpute --etiqueta hyperimpute
 
 Con las series de Eurostat (benchmark/datos, ver descargar_eurostat.py). Para cada país y explicada, las demás series
 del país son las explicativas. Como las series están (casi) completas, se les quitan datos a propósito siguiendo varios
@@ -41,6 +42,9 @@ sys.path.insert(0, RAIZ)
 
 from senales.imputacion import METODOS, imputar  # noqa: E402
 from senales.imputacion.metricas import d_r_de_willmott, mae, razon_varianzas, rmse  # noqa: E402
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rivales  # noqa: E402  (las librerías externas solo se cargan al usar sus rivales o escenarios)
 
 CARPETA = os.path.dirname(os.path.abspath(__file__))
 DATOS = os.path.join(CARPETA, "datos")
@@ -115,9 +119,12 @@ ESCENARIOS = {
     "confinamiento_2020": (_fijo("2020-03", "2020-08"), False, "de marzo a agosto de 2020"),
     "ultimos_6_meses": (_fijo("2024-07", "2024-12"), False, "el final de la serie (como un nowcasting)"),
 }
+PROPIOS = list(ESCENARIOS)
+ESCENARIOS.update(rivales.ESCENARIOS_PYGRINDER)            # los de PyGrinder: solo con --pygrinder (necesita C:\vb)
 GRUPOS = {"puntos sueltos": ["puntos_al_azar", "puntos_mar", "puntos_mnar_bajos"],
           "bloques": ["bloque_3", "bloque_6", "bloque_12"],
-          "crisis 2008": ["crisis_2008"], "confinamiento": ["confinamiento_2020"], "final": ["ultimos_6_meses"]}
+          "crisis 2008": ["crisis_2008"], "confinamiento": ["confinamiento_2020"], "final": ["ultimos_6_meses"],
+          "PyGrinder": list(rivales.ESCENARIOS_PYGRINDER)}
 
 
 # ---------------------------------------------------------------- métodos
@@ -154,11 +161,24 @@ def _kalman(y, exog=None):
     return ajuste.smoother_results.smoothed_forecasts[0]
 
 
-RIVALES = {
-    "kalman": ("Kalman estructural (externo)", lambda y, X: _kalman(y)),
+RIVALES_KALMAN = {
+    "kalman": ("Kalman estructural (externo)", lambda y, X, semilla=0: _kalman(y)),
     "kalman_explicativas": ("Kalman estructural con explicativas (externo)",
-                            lambda y, X: _kalman(y, np.column_stack([_rellenar(x) for x in X.T]))),
+                            lambda y, X, semilla=0: _kalman(y, np.column_stack([_rellenar(x) for x in X.T]))),
 }
+
+
+@functools.lru_cache(maxsize=None)
+def catalogo_rivales(familias, modelos):
+    """Los rivales elegidos: familias = ('kalman', 'hyperimpute', 'pypots'); modelos = nombres concretos o ()."""
+    catalogo = {}
+    if "kalman" in familias:
+        catalogo.update(RIVALES_KALMAN)
+    if "hyperimpute" in familias:
+        catalogo.update(rivales.rivales_hyperimpute([m for m in modelos if m in rivales.HYPERIMPUTE] or None))
+    if "pypots" in familias:
+        catalogo.update(rivales.rivales_pypots([m for m in modelos if not m in rivales.HYPERIMPUTE] or None))
+    return catalogo
 
 
 # ---------------------------------------------------------------- una repetición
@@ -169,7 +189,7 @@ def _metricas(real, imputado, conocidos):
             "d_r": d_r_de_willmott(real, imputado), "razon_var": razon_varianzas(real, imputado)}
 
 
-def una_repeticion(series, explicada, tramos, semilla, con_rivales):
+def una_repeticion(series, explicada, tramos, semilla, familias=("kalman",), modelos=(), herramienta=True):
     y = series[explicada]
     explicativas = [series[c] for c in series if c != explicada]
     quitado = np.zeros(len(y), dtype=bool)
@@ -180,8 +200,11 @@ def una_repeticion(series, explicada, tramos, semilla, con_rivales):
     conocidos = y[~quitado & ~np.isnan(y)]
     filas = []
 
-    salida = imputar([None if np.isnan(v) else float(v) for v in y], tramos,
-                     [[None if np.isnan(v) else float(v) for v in x] for x in explicativas], pedidos_de_la_herramienta(semilla))
+    salida = {"resultados": []}
+    if herramienta:
+        salida = imputar([None if np.isnan(v) else float(v) for v in y], tramos,
+                         [[None if np.isnan(v) else float(v) for v in x] for x in explicativas],
+                         pedidos_de_la_herramienta(semilla))
     for r in salida["resultados"]:
         fila = {"metodo": r["metodo"], "nombre": r["nombre"], "origen": "herramienta", "error": r["error"]}
         if not r["error"]:
@@ -192,28 +215,33 @@ def una_repeticion(series, explicada, tramos, semilla, con_rivales):
                 fila.update(_metricas(real, imputado, conocidos))
         filas.append(fila)
 
-    if con_rivales:
-        y_con_huecos = np.where(quitado, np.nan, y)
-        X = np.column_stack(explicativas)
-        for metodo, (nombre, funcion) in RIVALES.items():
-            fila = {"metodo": metodo, "nombre": nombre, "origen": "externo", "error": None, "sin_imputar": 0}
-            try:
-                fila.update(_metricas(real, funcion(y_con_huecos, X)[quitado], conocidos))
-            except Exception as error:                       # un ajuste que no converge no para el banco de pruebas
-                fila["error"] = str(error)
-            filas.append(fila)
+    y_con_huecos = np.where(quitado, np.nan, y)
+    X = np.column_stack(explicativas)
+    for metodo, (nombre, funcion) in catalogo_rivales(tuple(familias), tuple(modelos)).items():
+        fila = {"metodo": metodo, "nombre": nombre, "origen": "externo", "error": None, "sin_imputar": 0}
+        inicio = time.time()
+        try:
+            imputado = np.asarray(funcion(y_con_huecos, X, semilla=semilla), dtype=float)[quitado]
+            fila["sin_imputar"] = int(np.isnan(imputado).sum())
+            if not fila["sin_imputar"]:
+                fila.update(_metricas(real, imputado, conocidos))
+        except Exception as error:                           # un modelo que falla no para el banco de pruebas
+            fila["error"] = f"{type(error).__name__}: {error}"[:300]
+        fila["segundos"] = round(time.time() - inicio, 2)
+        filas.append(fila)
     return filas
 
 
-def tarea(pais, explicada, escenario, rep, con_rivales):
-    """Una repetición de un escenario en una serie (se ejecuta en un proceso aparte)."""
+def tarea(pais, explicada, escenario, rep, familias=("kalman",), modelos=(), herramienta=True):
+    """Una repetición de un escenario en una serie (se ejecuta en un proceso aparte). Con --por-modelo, cada modelo
+    externo es una tarea aparte (herramienta=False) sobre los mismos huecos: misma semilla, mismos tramos."""
     fechas, series = cargar(pais)
     funcion = ESCENARIOS[escenario][0]
     rng = np.random.default_rng([2026, rep])                 # misma semilla = mismos huecos en cada ejecución
     tramos = funcion(rng, series, fechas, explicada)
     quitados = ";".join(f"{fechas[a]}..{fechas[b]}" for a, b in tramos)
     return [{"pais": pais, "explicada": explicada, "escenario": escenario, "repeticion": rep, "quitados": quitados, **fila}
-            for fila in una_repeticion(series, explicada, tramos, rep, con_rivales)]
+            for fila in una_repeticion(series, explicada, tramos, rep, familias, modelos, herramienta)]
 
 
 # ---------------------------------------------------------------- resumen
@@ -287,24 +315,61 @@ def imprimir_global(detalle):
         print(f"   {nombre[:46]:46s}" + "".join(f"{c:>18s}" for c in celdas))
 
 
+LENTOS = ["GPT4TS", "TimeMixerPP", "TimesNet", "FreTS", "HELIX", "LIFTS", "TSICL", "CSDI", "PatchTST", "TKAN", "StemGNN",
+          "USGAN", "ImputeFormer", "Crossformer", "sinkhorn"]
+
+
+def _todos(familia):
+    """Todos los modelos de una familia de rivales (los nombres que acepta --modelos)."""
+    if familia == "hyperimpute":
+        return list(rivales.HYPERIMPUTE)
+    if familia == "pypots":
+        return rivales.modelos_pypots()
+    return []
+
+
 def main():
     argumentos = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     argumentos.add_argument("--paises", nargs="*", choices=PAISES, default=["ES"])
     argumentos.add_argument("--explicadas", nargs="*", default=["comercio_minorista"])
     argumentos.add_argument("--repeticiones", type=int, default=30)
-    argumentos.add_argument("--escenarios", nargs="*", choices=list(ESCENARIOS), default=list(ESCENARIOS))
+    argumentos.add_argument("--escenarios", nargs="*", choices=list(ESCENARIOS), default=PROPIOS)
+    argumentos.add_argument("--pygrinder", action="store_true", help="añade los escenarios de PyGrinder")
     argumentos.add_argument("--todo", action="store_true", help="todos los países y explicadas, 20 repeticiones")
+    argumentos.add_argument("--rivales", nargs="*", choices=["kalman", "hyperimpute", "pypots"], default=["kalman"],
+                            help="familias de rivales externos (hyperimpute y pypots necesitan C:\\vb)")
+    argumentos.add_argument("--modelos", nargs="*", default=[], help="solo estos modelos de HyperImpute o PyPOTS")
+    argumentos.add_argument("--excluir", nargs="*", default=[], help="modelos de HyperImpute o PyPOTS que no se usan")
+    argumentos.add_argument("--por-modelo", action="store_true",
+                            help="cada modelo de HyperImpute o PyPOTS, una tarea aparte (reparte mejor los lentos)")
     argumentos.add_argument("--sin-rivales", action="store_true")
+    argumentos.add_argument("--etiqueta", default="", help="prefijo de los archivos de resultados (p. ej. pypots)")
     argumentos.add_argument("--trabajos", type=int, default=max(1, (os.cpu_count() or 2) // 2),
                             help="procesos en paralelo (por defecto, la mitad de los núcleos lógicos: los físicos)")
     opciones = argumentos.parse_args()
     if opciones.todo:
         opciones.paises, opciones.explicadas, opciones.repeticiones = PAISES, EXPLICADAS, 20
+    if opciones.pygrinder:
+        opciones.escenarios = list(dict.fromkeys(opciones.escenarios + list(rivales.ESCENARIOS_PYGRINDER)))
+    familias = () if opciones.sin_rivales else tuple(opciones.rivales)
+    prefijo = f"{opciones.etiqueta}_" if opciones.etiqueta else ""
 
-    tareas = [(pais, explicada, escenario, rep, not opciones.sin_rivales)
-              for pais in opciones.paises for explicada in opciones.explicadas for escenario in opciones.escenarios
-              for rep in range(opciones.repeticiones if ESCENARIOS[escenario][1] else 1)]
-    print(f"{len(tareas)} repeticiones en {opciones.trabajos} procesos", flush=True)
+    bases = [(pais, explicada, escenario, rep)
+             for pais in opciones.paises for explicada in opciones.explicadas for escenario in opciones.escenarios
+             for rep in range(opciones.repeticiones if ESCENARIOS[escenario][1] else 1)]
+    if not opciones.por_modelo:
+        modelos = tuple(m for m in opciones.modelos if m not in opciones.excluir)
+        if opciones.excluir and not modelos:                 # sin lista: todos los de la familia menos los excluidos
+            modelos = tuple(m for f in familias for m in _todos(f) if m not in opciones.excluir)
+        tareas = [(*b, familias, modelos, True) for b in bases]
+    else:
+        externos = [(f, m) for f in familias if f != "kalman" for m in (
+            [m for m in opciones.modelos if m in _todos(f)] or _todos(f)) if m not in opciones.excluir]
+        lentos = {m: i for i, m in enumerate(LENTOS)}       # los lentos primero: así no quedan solos al final
+        externos.sort(key=lambda fm: lentos.get(fm[1], len(LENTOS)))
+        tareas = [(*b, (f,), (m,), False) for f, m in externos for b in bases]
+        tareas += [(*b, ("kalman",) if "kalman" in familias else (), (), True) for b in bases]
+    print(f"{len(tareas)} tareas en {opciones.trabajos} procesos", flush=True)
     detalle = []
     inicio = time.time()
     with ProcessPoolExecutor(max_workers=opciones.trabajos) as procesos:
@@ -316,9 +381,9 @@ def main():
     orden_escenarios = list(ESCENARIOS)
     detalle.sort(key=lambda f: (f["pais"], f["explicada"], orden_escenarios.index(f["escenario"]), f["repeticion"]))
 
-    guardar("detalle.csv", detalle)
-    guardar("resumen.csv", _resumir(detalle, ["pais", "explicada", "escenario"]))
-    guardar("resumen_global.csv", _resumir(detalle, ["escenario"]))
+    guardar(f"{prefijo}detalle.csv", detalle)
+    guardar(f"{prefijo}resumen.csv", _resumir(detalle, ["pais", "explicada", "escenario"]))
+    guardar(f"{prefijo}resumen_global.csv", _resumir(detalle, ["escenario"]))
     imprimir_global(detalle)
     print(f"\nGuardado en {RESULTADOS}")
 

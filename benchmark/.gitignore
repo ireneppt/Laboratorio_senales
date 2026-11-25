@@ -7,8 +7,8 @@
 html/
 
 # capa 2: el detalle de cada repetición y la salida por pantalla
-resultados/detalle.csv
-resultados/salida.txt
+resultados/*detalle.csv
+resultados/*salida.txt
 
 # comprobación a mano: los CSV intermedios y los PDF de cada caso
 comprobacion/*.csv
