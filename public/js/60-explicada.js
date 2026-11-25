@@ -120,6 +120,7 @@ function montarExplicada() {
     <section class="exp-principal">
       <div class="caja">
         <h3 class="caja-titulo">Variable explicada</h3>
+        <div class="exp-modo-panel" id="exp-modo-panel" hidden></div>
         <div class="campo-soltar" id="exp-campo" aria-live="polite"></div>
         <div class="exp-aviso" id="exp-aviso" hidden></div>
         <div id="exp-trabajo" hidden>
@@ -212,7 +213,14 @@ function pintarLista() {
   const lista = exp.ui.lista;
   lista.replaceChildren();
   const c = colores();
-  for (const serie of seriesNumericas()) {   // las dummy tienen su propia pestaña
+  for (const grupo of gruposDePanel(seriesNumericas())) {   // las dummy tienen su propia pestaña; en un panel, por unidad
+  if (grupo.titulo) {
+    const cab = document.createElement("li");
+    cab.className = "exp-cabecera-grupo";
+    cab.textContent = grupo.titulo;
+    lista.append(cab);
+  }
+  for (const serie of grupo.series) {
     const li = document.createElement("li");
     li.className = "exp-serie" + (serie.id === imputacion.explicada.serieId ? " usada" : "");
     li.draggable = true;
@@ -229,6 +237,7 @@ function pintarLista() {
     li.append(crearPunto(serie.color), texto);
     if (serie.datos) li.append(impMiniatura(serie.datos.y, colorDe(serie, c)));
     lista.append(li);
+  }
   }
 }
 
@@ -308,6 +317,7 @@ async function actualizarExplicada() {
   guardarActiva();
   await Promise.all(series.map(asegurarDatos));
   if (token !== exp.token || !exp.ui.campo.isConnected) return;
+  pintarModoPanel();   // en un panel: ¿una serie o una variable en todas las unidades? (64-imputar-panel.js)
   const serie = serieExplicada();
   if (!serie || !serie.datos) {
     imputacion.explicada = estadoImputacionVacio().explicada;

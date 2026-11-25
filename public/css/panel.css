@@ -114,3 +114,50 @@
 .cp-explicacion { margin-top: 16px; padding: 14px 18px; border: 1px solid var(--axis); border-radius: 10px; background: var(--surface-2); }
 .cp-explicacion h3 { margin: 0 0 8px; font-size: 0.95rem; }
 .cp-explicacion ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 0.9rem; line-height: 1.5; }
+
+/* Tipo de proyecto (series sueltas o panel) y, en un panel, la unidad que se ve */
+.tipo-proyecto { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; color: var(--ink-2); font-size: 0.85rem; }
+.tipo-proyecto button { width: auto; height: 30px; padding: 0 12px; font-size: 0.82rem; }
+.panel-unidades { display: flex; align-items: flex-end; gap: 6px; margin-bottom: 12px; }
+.panel-unidad-campo { flex: 1; min-width: 0; margin: 0; font-size: 0.8rem; color: var(--ink-2); }
+.panel-unidad-campo select { width: 100%; margin: 4px 0 0; }
+.panel-unidades .icono { flex: none; width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+.panel-copiar { width: 100%; height: 32px; margin: 0 0 12px; font-size: 0.82rem; }
+/* Diálogos de tipo de proyecto y de panel */
+.dialogo-panel { width: min(620px, calc(100vw - 32px)); }
+.dialogo-panel > label, .dialogo-panel section > label, .pd-columnas label { display: block; margin: 10px 0; }
+.tipo-opciones { display: grid; gap: 10px; margin-top: 12px; }
+.tipo-opciones button { width: 100%; height: auto; padding: 14px 16px; text-align: left; display: grid; gap: 4px; }
+.tipo-opciones small { color: var(--muted); font-weight: 400; }
+.pd-modos { margin: 14px 0 6px; }
+.pd-variables { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--axis); border-radius: 10px; }
+.pd-variables label { margin: 4px 0; }
+.pd-acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.pd-acciones button { width: auto; padding: 0 16px; }
+#pd-error:empty { display: none; }
+
+/* Un panel: las series en bloques (General y cada unidad), cada uno con su «+» */
+.pestanas.en-bloques { display: grid; gap: 12px; }
+.bloque-unidad { display: grid; gap: 6px; }
+.bloque-cab { display: flex; align-items: center; gap: 4px; }
+.pestanas .bloque-titulo {
+  flex: 1; min-width: 0; height: 28px; padding: 0 6px 0 0; justify-content: flex-start; gap: 8px; border: 0; background: transparent;
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-2);
+}
+.pestanas .bloque-titulo:hover:not(:disabled) { background: transparent; color: var(--ink); }
+.bloque-titulo > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bloque-titulo::before { content: "▾"; flex: none; font-size: 0.8rem; transition: transform 0.15s; }
+.bloque-unidad.plegado .bloque-titulo::before { transform: rotate(-90deg); }
+.bloque-n { flex: none; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--grid); color: var(--ink-2); font-size: 0.72rem; letter-spacing: 0; line-height: 18px; text-align: center; }
+.bloque-pestanas[hidden] { display: none; }
+.pestanas .bloque-accion { width: 26px; height: 26px; padding: 0; justify-content: center; font-size: 0.95rem; color: var(--muted); }
+.pestanas .bloque-accion:hover:not(:disabled) { color: var(--ink); }
+.pestanas .bloque-accion:disabled { opacity: 0.35; }
+.bloque-pestanas { display: flex; flex-wrap: wrap; gap: 6px; }
+.bloque-pestanas .anadir-serie { width: 34px; padding: 0; justify-content: center; font-size: 1.1rem; }
+.pestanas .anadir-unidad { justify-self: start; border-style: dashed; border-color: var(--axis); color: var(--ink-2); }
+.panel-campos { margin-top: 12px; }
+.panel-campos label { margin: 0; font-size: 0.85rem; }
+.panel-campos select { margin-top: 4px; }
+.panel-campos .ayuda { display: block; margin-top: 6px; }
+.panel-campos .panel-copiar { margin: 10px 0 14px; }

@@ -139,6 +139,7 @@ function mostrarFalta(texto, boton, destino) {
   sel.ui.faltaTexto.textContent = texto;
   sel.ui.faltaIr.textContent = boton;
   sel.ui.faltaIr.onclick = () => irAPestanaImputacion(destino);
+  pintarResumenProcedimiento();
 }
 
 async function actualizarSeleccion() {
@@ -175,6 +176,7 @@ async function actualizarSeleccion() {
   }
   sel.cargando = false;
   if (u.tabla.isConnected) pintarFinal(obj);
+  pintarResumenProcedimiento();
 }
 
 // ----- Pintar -----

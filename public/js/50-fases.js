@@ -85,6 +85,9 @@ function renderImputacion() {
   if (resImp.ui.grafica) { try { Plotly.purge(resImp.ui.grafica); } catch { /* ya no está en pantalla */ } }
   if (sel.ui.grafica) { try { Plotly.purge(sel.ui.grafica); } catch { /* ya no está en pantalla */ } }
   if (dum.ui.grafica) { try { Plotly.purge(dum.ui.grafica); } catch { /* ya no está en pantalla */ } }
+  for (const g of [pan.ui.grafica, pan.sel.ui.grafica]) if (g) { try { Plotly.purge(g); } catch { /* ya no está en pantalla */ } }
+  pan.ui = {};
+  pan.sel.ui = {};
   exp.ui = {};
   dum.ui = {};
   expl.ui = {};
@@ -141,12 +144,21 @@ function renderImputacion() {
     contenedor.append(titulo, descripcion, montarExplicada(), nav);
     panel.append(contenedor);
     actualizarExplicada();
+  } else if ((pestana.id === "resultados" || pestana.id === "correlacion") && enModoVariable()) {   // un panel: «Resumen» y una por unidad
+    const { nodo, actualizar } = montarPestanaPorUnidades(pestana.id);
+    contenedor.append(titulo, descripcion, nodo, nav);
+    panel.append(contenedor);
+    actualizar();
   } else if (pestana.id === "resultados") {
     contenedor.append(titulo, descripcion, montarResultados(), nav);
     panel.append(contenedor);
     actualizarResultados();
+  } else if (pestana.id === "seleccion" && enModoVariable()) {
+    contenedor.append(titulo, descripcion, montarSeleccionPanel(), montarResumenProcedimiento(), nav);
+    panel.append(contenedor);
+    actualizarSeleccionPanel();
   } else if (pestana.id === "seleccion") {
-    contenedor.append(titulo, descripcion, montarSeleccion(), nav);
+    contenedor.append(titulo, descripcion, montarSeleccion(), montarResumenProcedimiento(), nav);
     panel.append(contenedor);
     actualizarSeleccion();
   } else if (pestana.id === "correlacion") {
@@ -157,6 +169,10 @@ function renderImputacion() {
     contenedor.append(titulo, descripcion, montarDummy(), nav);
     panel.append(contenedor);
     actualizarDummy();
+  } else if (pestana.id === "explicativas" && enModoVariable()) {
+    contenedor.append(titulo, descripcion, montarReglasPanel(), nav);
+    panel.append(contenedor);
+    actualizarReglasPanel();
   } else if (pestana.id === "explicativas") {
     contenedor.append(titulo, descripcion, montarExplicativas(), nav);
     panel.append(contenedor);

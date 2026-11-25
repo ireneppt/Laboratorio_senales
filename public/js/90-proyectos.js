@@ -4,7 +4,7 @@
 // (con las semillas, así que sale idéntica); de las manuales, sus valores. Nada de lo que es solo de pantalla
 // (pestaña abierta, zoom, secciones plegadas) forma parte del proyecto.
 const FORMATO = "laboratorio-senales";
-const VERSION_FORMATO = 8;          // sube cuando cambie el formato; MIGRACIONES[n] pasa de la versión n a la n+1
+const VERSION_FORMATO = 9;          // sube cuando cambie el formato; MIGRACIONES[n] pasa de la versión n a la n+1
 const MIGRACIONES = {
   1: (doc) => ({ ...doc, version: 2, imputacion: estadoImputacionVacio() }), // v2 añade la fase de imputación
   2: (doc) => ({ ...doc, version: 3, imputacion: { ...doc.imputacion, explicativas: [] } }), // v3 añade las variables explicativas
@@ -23,6 +23,7 @@ const MIGRACIONES = {
   },
   6: (doc) => ({ ...doc, version: 7 }), // v7: las series manuales guardan su periodo estacional (las anteriores lo calculan al abrirse)
   7: (doc) => ({ ...doc, version: 8 }), // v8: variables dummy (series manuales con "dummy": true; las de antes son todas numéricas)
+  8: (doc) => ({ ...doc, version: 9, panel: null }), // v9: proyectos de panel (unidades y variables; los de antes son de series sueltas)
 };
 const ID_BORRADOR = "__borrador__"; // copia automática del trabajo sin guardar, por si se cierra la página
 const NOMBRE_SIN_TITULO = "Proyecto sin título";
@@ -80,7 +81,7 @@ let ultimaGuardada = "";                   // cómo estaba el trabajo al guardar
 function serializarSeries(paraComparar = false) {
   guardarActiva();
   return series.map((s) => {
-    const comun = { id: s.id, nombre: s.nombre, slot: s.slot, color: s.color };
+    const comun = { id: s.id, nombre: s.nombre, slot: s.slot, color: s.color, ...(panel && !esDummy(s) ? { unidad: s.unidad ?? null, variable: s.variable ?? null } : {}) };
     if (esDummy(s)) {
       return { ...comun, tipo: "manual", dummy: true, origen: s.origen, manual: { y: s.manual.y, col: s.manual.col, archivo: s.manual.archivo }, ...(s.reglas ? { reglas: s.reglas } : {}) };
     }
@@ -92,13 +93,13 @@ function serializarSeries(paraComparar = false) {
 }
 
 function construirDoc() {
-  return { formato: FORMATO, version: VERSION_FORMATO, id: proyecto.id, nombre: nombreProyecto(), creado: proyecto.creado, modificado: ahora(), series: serializarSeries(), imputacion: impClonar(imputacion) };
+  return { formato: FORMATO, version: VERSION_FORMATO, id: proyecto.id, nombre: nombreProyecto(), creado: proyecto.creado, modificado: ahora(), panel: panelParaGuardar(), series: serializarSeries(), imputacion: impClonar(imputacion) };
 }
 
 // Claves ordenadas: el mismo contenido da siempre el mismo texto, aunque los campos estén en otro orden
 const ordenarClaves = (_, valor) => valor && typeof valor === "object" && !Array.isArray(valor)
   ? Object.fromEntries(Object.entries(valor).sort(([a], [b]) => a.localeCompare(b))) : valor;
-const instantanea = () => JSON.stringify({ nombre: nombreProyecto(), series: serializarSeries(true), imputacion }, ordenarClaves);
+const instantanea = () => JSON.stringify({ nombre: nombreProyecto(), panel: panelParaGuardar(), series: serializarSeries(true), imputacion }, ordenarClaves);
 
 // Un proyecto guardado con menos campos (de una versión anterior) se completa con los valores por defecto.
 function estadoDesdeGuardado(guardado) {
@@ -117,9 +118,13 @@ function serieDesdeGuardada(g) {
   const id = ++contadorSeries;
   const slot = Number.isInteger(g.slot) ? g.slot : id - 1;
   const s = {
-    id, nombre: String(g.nombre ?? "").slice(0, 30) || "Serie " + id, slot,
+    id, nombre: String(g.nombre ?? "").slice(0, 60) || "Serie " + id, slot,
     color: g.color ?? colorInicial(slot), descomponer: false, estado: estadoDesdeGuardado(g.estado ?? {}), datos: null, incluidas: [],
   };
+  if (panel && g.dummy !== true) {   // serie de un panel: su unidad (o general) y, si está emparejada, su variable
+    s.unidad = panel.unidades.some((u) => u.id === g.unidad) ? g.unidad : null;
+    s.variable = s.unidad != null && Number.isInteger(g.variable) && panel.variables.some((v) => v.id === g.variable) ? g.variable : null;
+  }
   if (g.tipo === "manual" && g.dummy === true) {
     const m = g.manual ?? {};
     const y = (Array.isArray(m.y) ? m.y : []).slice(0, MAX_PUNTOS_MANUAL).map((v) => (v === 0 || v === 1 ? v : null));
@@ -160,15 +165,17 @@ function validarDoc(doc) {
 
 // Sustituye el trabajo de la pantalla por las series de un proyecto.
 // Devuelve cómo se han renombrado los id de las series (id guardado -> id de ahora)
-function reemplazarSeries(guardadas) {
+function reemplazarSeries(guardadas, panelGuardado = null) {
   contadorSeries = 0;
+  panel = panelDesdeGuardado(panelGuardado);   // antes de leer las series: cada una dice de qué unidad y variable es
   series = guardadas.map(serieDesdeGuardada);
+  limpiarVariablesPanel();
   const mapa = {};
   guardadas.forEach((g, i) => { if (g.id !== undefined) mapa[g.id] = series[i].id; });
   for (const s of series) if (s.reglas && s.reglas.serieId != null) s.reglas.serieId = mapa[s.reglas.serieId] ?? null;   // la serie de la regla "según otra serie"
   claseSeries = "numerica";
   ultimaDeClase.numerica = ultimaDeClase.dummy = null;
-  activa = seriesNumericas()[0];
+  activa = seriesEnVista()[0] || seriesNumericas()[0];
   vista = activa.id;
   aplicarSerie(activa);
   renderPestanas();
@@ -179,7 +186,7 @@ function reemplazarSeries(guardadas) {
 // "marcarSinGuardar": el proyecto viene de un archivo o de la copia automática y aún no está en la lista.
 function abrirDoc(doc, { id = doc.id, marcarSinGuardar = false } = {}) {
   doc = validarDoc(doc);
-  const mapa = reemplazarSeries(doc.series);
+  const mapa = reemplazarSeries(doc.series, doc.panel);
   imputacion = imputacionDesdeGuardada(doc.imputacion, mapa);
   reiniciarExplicada();
   if (faseActiva === "imputacion") renderImputacion();
@@ -191,6 +198,7 @@ function abrirDoc(doc, { id = doc.id, marcarSinGuardar = false } = {}) {
 
 function proyectoNuevo() {
   contadorSeries = 0;
+  panel = null;
   series = [];
   series.push(nuevaSerie());
   claseSeries = "numerica";
@@ -349,10 +357,11 @@ document.getElementById("p-guardar").addEventListener("click", guardarProyecto);
 document.getElementById("p-exportar").addEventListener("click", () => descargarJSON(construirDoc()));
 document.getElementById("p-abrir").addEventListener("click", () => { pintarListaProyectos(); dialogoProyectos.showModal(); });
 document.getElementById("p-cerrar").addEventListener("click", () => dialogoProyectos.close());
+// «Nuevo proyecto»: primero se pregunta el tipo (series sueltas o panel); el proyecto se crea al elegirlo (22-panel.js)
 document.getElementById("p-nuevo").addEventListener("click", () => {
   if (!confirmarDescarte()) return;
-  proyectoNuevo();
   dialogoProyectos.close();
+  document.getElementById("dialogo-tipo").showModal();
 });
 inputProyecto.addEventListener("input", programarEstadoProyecto);
 

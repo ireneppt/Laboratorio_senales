@@ -52,6 +52,7 @@ function montarExplicativas() {
         <button type="button" id="ev-todas">Todas</button>
         <button type="button" id="ev-ninguna">Ninguna</button>
       </div>
+      <div class="ev-por-variable" id="ev-por-variable" hidden></div>
       <ul class="exp-series" id="ev-lista"></ul>
     </aside>
     <section class="exp-principal">
@@ -88,7 +89,7 @@ function montarExplicativas() {
     </section>`;
   const q = (sel) => raiz.querySelector(sel);
   expl.ui = {
-    raiz, lista: q("#ev-lista"), campo: q("#ev-campo"), sinExplicada: q("#ev-sin-explicada"), trabajo: q("#ev-trabajo"),
+    raiz, lista: q("#ev-lista"), porVariable: q("#ev-por-variable"), campo: q("#ev-campo"), sinExplicada: q("#ev-sin-explicada"), trabajo: q("#ev-trabajo"),
     resumenTexto: q("#ev-resumen-texto"),
     norm: q("#ev-norm"), grafica: q("#ev-grafica"), detalle: q("#ev-detalle"), tabla: q("#ev-tabla"),
   };
@@ -126,7 +127,22 @@ async function refrescarExplicativas() {
 function pintarListaExplicativas(obj) {
   const lista = expl.ui.lista, c = colores();
   lista.replaceChildren();
-  for (const serie of candidatasExplicativas()) {
+  pintarPorVariable();
+  for (const grupo of gruposDePanel(candidatasExplicativas())) {
+  if (grupo.titulo) {   // en un panel: el nombre de la unidad y un botón para usar (o quitar) todas las suyas
+    const cab = document.createElement("li");
+    cab.className = "exp-cabecera-grupo";
+    const nombre = document.createElement("span");
+    nombre.textContent = grupo.titulo;
+    const todas = grupo.series.every((x) => imputacion.explicativas.includes(x.id));
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.dataset.grupo = grupo.id === null ? "" : grupo.id;
+    boton.textContent = todas ? "Quitar todas" : "Usar todas";
+    cab.append(nombre, boton);
+    lista.append(cab);
+  }
+  for (const serie of grupo.series) {
     const elegida = imputacion.explicativas.includes(serie.id);
     const li = document.createElement("li");
     li.className = "exp-serie" + (elegida ? " usada" : "");
@@ -162,6 +178,7 @@ function pintarListaExplicativas(obj) {
     }
     if (serie.datos) li.append(impMiniatura(serie.datos.y, colorDe(serie, c)));
     lista.append(li);
+  }
   }
   if (!lista.children.length) {
     const vacio = document.createElement("li");
@@ -338,6 +355,37 @@ function cambiarExplicativas(ids) {
   cambioImputacion();
   refrescarExplicativas();
 }
+// Usa o quita de golpe un grupo de series: si ya están todas, las quita; si no, añade las que faltan
+function alternarGrupoExplicativas(ids) {
+  if (!ids.length) return;
+  const todas = ids.every((id) => imputacion.explicativas.includes(id));
+  cambiarExplicativas(todas ? imputacion.explicativas.filter((id) => !ids.includes(id)) : [...imputacion.explicativas, ...ids]);
+}
+
+// En un panel: un botón por cada variable emparejada (el PIB de todos los países), para usarla entera
+function pintarPorVariable() {
+  const caja = expl.ui.porVariable;
+  caja.replaceChildren();
+  const candidatas = candidatasExplicativas();
+  const variables = panel ? panel.variables.filter((v) => candidatas.some((s) => s.variable === v.id)) : [];
+  caja.hidden = !variables.length;
+  if (!variables.length) return;
+  const titulo = document.createElement("span");
+  titulo.textContent = "En todas las unidades:";
+  caja.append(titulo);
+  for (const v of variables) {
+    const ids = candidatas.filter((s) => s.variable === v.id).map((s) => s.id);
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.dataset.variable = v.id;
+    boton.classList.toggle("activa", ids.every((id) => imputacion.explicativas.includes(id)));
+    boton.setAttribute("aria-pressed", boton.classList.contains("activa"));
+    boton.textContent = `${v.nombre} (${ids.length})`;
+    boton.title = `Usar (o quitar) ${v.nombre} de ${ids.length === 1 ? "su unidad" : `las ${ids.length} unidades donde está`}`;
+    caja.append(boton);
+  }
+}
+
 const alternarExplicativa = (id) => cambiarExplicativas(
   imputacion.explicativas.includes(id) ? imputacion.explicativas.filter((x) => x !== id) : [...imputacion.explicativas, id],
 );
@@ -345,8 +393,18 @@ const alternarExplicativa = (id) => cambiarExplicativas(
 function enlazarExplicativas() {
   const u = expl.ui;
   u.lista.addEventListener("click", (e) => {
+    const grupo = e.target.closest("button[data-grupo]");
+    if (grupo) {
+      const id = grupo.dataset.grupo === "" ? null : Number(grupo.dataset.grupo);
+      alternarGrupoExplicativas(candidatasExplicativas().filter((s) => (s.unidad ?? null) === id).map((s) => s.id));
+      return;
+    }
     const li = e.target.closest(".exp-serie");
     if (li) alternarExplicativa(Number(li.dataset.id));
+  });
+  u.porVariable.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-variable]");
+    if (b) alternarGrupoExplicativas(candidatasExplicativas().filter((s) => s.variable === Number(b.dataset.variable)).map((s) => s.id));
   });
   u.lista.addEventListener("keydown", (e) => {
     const li = e.target.closest(".exp-serie");

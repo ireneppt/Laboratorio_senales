@@ -610,6 +610,17 @@ function seccionesAyudaImputacion() {
     entradas: [
       ["Mejor valor", "En las tablas, la mejor cifra de cada columna va en negrita: en unas es la menor (los errores), en otras la mayor (R², mejora) y en otras la más cercana a 1 (razón de varianzas). Cada métrica lo dice en su explicación."],
       ["Pestañas", "«Sin explicativas» usa solo la propia serie. «Solo X» usa una explicativa. «Multivariante» usa varias a la vez. «Comparación» junta en una tabla lo que hayas marcado en las demás."],
+      ["Resumen del procedimiento", "Al final de la pestaña Selección: qué se imputó, qué tramos se quitaron para medir el error, la dummy, las explicativas, los métodos comparados y el elegido, con su error. Se puede copiar o descargar como texto para el informe."],
+    ],
+  }, {
+    id: "i-panel", grupo: "Datos de panel", titulo: "Una variable en todas las unidades",
+    intro: "En un proyecto de panel, arriba de la pestaña 1 se elige qué se imputa: una serie (como siempre; por ejemplo, una variable general explicada con las series de los países) o una variable en todas las unidades a la vez (el PIB de cada país). Las listas de series salen en bloques por unidad.",
+    entradas: [
+      ["Pestaña 1", "En el modo «variable» se elige la serie de una unidad y se imputa su variable en todas las unidades donde está emparejada (campo «Variable» de la fase Series). «Ver» cambia la unidad que se enseña. Los tramos que quites se quitan en todas las unidades."],
+      ["Pestaña 3", "Subpestañas «Generales» y una por unidad. En «Generales», las series generales que marques las usan todas las unidades. En la de cada unidad, las que marques las usa solo ella: arriba están sus propias series y debajo las de las demás unidades, por si quieres usar alguna. «Copiar esta elección a las demás unidades» pasa a cada una sus propias series de las mismas variables (el Paro de España pasa a ser el Paro de Alemania); las que no tienen pareja en una unidad no se pasan. La tabla de abajo dice qué usa cada unidad."],
+      ["Pestañas 4 y 5", "Subpestañas «Resumen» y una por unidad. En una unidad se ve la pestaña de siempre (en Imputación, con sus ventanas Sin explicativas, Solo X, Multivariante y Comparación) con la serie de esa unidad y sus explicativas; los tramos quitados son los mismos. El «Resumen» de Correlación da la correlación (Pearson) de cada explicativa con la explicada de cada unidad. El «Resumen» de Imputación da el error de todo el panel: MAE y RMSE con los puntos quitados de todas las unidades juntos, la mejora frente a la interpolación lineal de todo el panel, y las demás medidas (R², d_r…) como media de las unidades, porque juntar países con niveles distintos las inflaría; si un método falla en alguna unidad, dice en cuál. Los métodos marcados en el Resumen son los que compara la Selección."],
+      ["Pestaña 6", "Se elige un método para todo el panel (por defecto, el de menor RMSE) y, si quieres, otro en alguna unidad. El panel final rellena lo que de verdad falta en cada unidad. «Descargar CSV» da una columna por unidad; «Guardar como series nuevas» añade una serie en cada unidad, emparejadas como una variable más."],
+      ["Tus parámetros", "Los métodos usan los mismos parámetros (k de las medias móviles, semillas…) que en el modo de una serie."],
     ],
   }, {
     id: "i-dummy", grupo: "Variable dummy", titulo: "Qué hace",

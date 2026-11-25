@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from senales import Anomalias, Ciclos, ErrorDeEntrada, Estacionalidad, Huecos, Ruido, Tendencia, generar_serie
 from senales.componentes import analizar
-from senales.imputacion import imputar, sugerir_explicativas
+from senales.imputacion import imputar, imputar_panel, sugerir_explicativas
 from senales.constantes import (
     MAGNITUD_ALEATORIA, MAX_ANOMALIAS, MAX_CICLOS, MAX_ESTACIONALIDADES, MAX_HUECOS, PHI_AUTOCORRELACION,
 )
@@ -133,6 +133,21 @@ class PeticionImputar(BaseModel):
     modo_dummy: Literal["separar", "explicativa"] = "separar"   # separar: cada grupo por separado; explicativa: entra en los modelos
 
 
+class UnidadPanel(BaseModel):
+    nombre: str = Field(max_length=60)
+    y: list[float | None] = Field(min_length=3, max_length=10_000)                    # la variable en esta unidad
+    explicativas: list[list[float | None]] = Field(default=[], max_length=20)        # las suyas (por unidad, generales…)
+    comparar_con: list[list[float | None]] = Field(default=[], max_length=20)
+
+
+class PeticionImputarPanel(BaseModel):
+    unidades: list[UnidadPanel] = Field(min_length=1, max_length=60)
+    quitados: list[tuple[int, int]] = Field(default=[], max_length=1000)  # los mismos tramos en todas las unidades
+    metodos: list[MetodoPedido] = Field(min_length=1, max_length=30)
+    grupos: list[Literal[0, 1] | None] | None = Field(default=None, max_length=10_000)
+    modo_dummy: Literal["separar", "explicativa"] = "separar"
+
+
 class PeticionComponentes(BaseModel):
     y: list[float | None] = Field(min_length=3, max_length=10_000)         # la serie, con None donde le falta
     periodo: int | None = Field(default=None, ge=2, le=5000)              # el del usuario; sin él, se sugiere
@@ -152,6 +167,16 @@ def post_imputar(peticion: PeticionImputar):
     """Imputa la explicada con cada método pedido y devuelve lo imputado y sus errores (sobre lo que se quitó)."""
     try:
         return imputar(peticion.y, peticion.quitados, peticion.explicativas, [m.model_dump() for m in peticion.metodos], peticion.comparar_con, peticion.grupos, peticion.modo_dummy)
+    except ErrorDeEntrada as error:
+        raise HTTPException(422, str(error))
+
+
+@app.post("/api/imputar-panel")
+def post_imputar_panel(peticion: PeticionImputarPanel):
+    """Imputa la misma variable en todas las unidades de un panel y mide los errores de cada unidad y del panel entero."""
+    try:
+        unidades = [u.model_dump() for u in peticion.unidades]
+        return imputar_panel(unidades, peticion.quitados, [m.model_dump() for m in peticion.metodos], peticion.grupos, peticion.modo_dummy)
     except ErrorDeEntrada as error:
         raise HTTPException(422, str(error))
 

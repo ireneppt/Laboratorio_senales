@@ -87,8 +87,18 @@ const AYUDA_SERIES = [
     intro: "Series que solo valen 0 o 1 y marcan, por ejemplo, desde cuándo cambia la serie (como la COVID). Van en su propia pestaña, «Dummy», arriba del panel. En la imputación se eligen en la pestaña «Variable dummy» (como explicativa de los modelos o para separar la imputación en dos grupos); no salen como explicada ni en la lista de explicativas.",
     entradas: [
       ["Con reglas", "Escalón: vale 0 hasta un punto y 1 desde ahí en adelante (un cambio que se queda, como la COVID). Pulso: vale 1 solo entre dos puntos (un periodo excepcional). Periódica: se repite cada cierto número de puntos, con unos cuantos 1 seguidos a partir del punto que digas. Por tramos: los tramos que escribas valen 1 y el resto 0. Según otra serie: vale 1 donde esa serie es mayor (o menor) que un valor; donde le falta un dato, la dummy también queda sin dato. «Invertir» cambia los 0 por 1 y al revés."],
-      ["Importar, escribir o dibujar", "Igual que en las series numéricas. Al importar se elige la primera columna que solo tenga ceros y unos. Cualquier otro valor queda como dato faltante, y se avisa de cuántos hay. Al dibujar, cada punto toma 0 o 1, el que esté más cerca del cursor."],
+      ["Importar, escribir o dibujar", "Igual que en las series numéricas. Al importar se elige la primera columna que solo tenga ceros y unos. TRUE/FALSE, VERDADERO/FALSO y sí/no (en mayúsculas o minúsculas) se leen como 1 y 0. Cualquier otro valor queda como dato faltante, y se avisa de cuántos hay. Al dibujar, cada punto toma 0 o 1, el que esté más cerca del cursor."],
       ["Número de puntos", "Una dummy nueva arranca con tantos puntos como la variable explicada (o como la primera serie numérica)."],
+    ] },
+  { id: "s-panel", grupo: "Datos de panel", titulo: "Proyecto de panel",
+    intro: "Las mismas variables para varias unidades (países, regiones…: el nombre lo eliges tú). Unas variables son de cada unidad (el PIB de cada país) y otras son generales, comunes a todas (el precio del petróleo). «Nuevo proyecto» pregunta si es de series sueltas o un panel; un proyecto de series sueltas se puede pasar a panel con «Pasar a panel», arriba del panel de la izquierda.",
+    entradas: [
+      ["Crear el panel", "Escribe las unidades, una por línea (España, Alemania…). Generar un panel de prueba: cada unidad tiene un «Indicador» como una serie nueva (500 puntos, nivel 100) con tendencia, estacionalidad y ruido; su nivel varía hasta un 30 % entre unidades y cada una tiene su propio ruido. Importar un archivo: en formato largo (una fila por unidad y punto, con columnas de unidad, tiempo y variables) o ancho (una columna por unidad, para una sola variable). Una variable que vale lo mismo en todas las unidades se toma como general. Con las series actuales: se crean las unidades y las series que tienes pasan al bloque General; a cada una le eliges después su unidad."],
+      ["Bloques", "Las series se ven en bloques: General (las comunes a todas las unidades) y uno por unidad. El «+» de cada bloque crea una serie en él. El lápiz y la × de su título renombran o quitan la unidad; «+ Añadir» crea otra."],
+      ["Unidad y variable", "En el bloque «Serie» de cada serie: «Unidad» la cambia de bloque, y «Variable» la empareja con las de otras unidades como la misma variable (el PIB de España y el de Alemania), o crea una variable nueva con su nombre. Las series emparejadas comparten nombre: si lo cambias en una, cambia en todas. Las series generales no se emparejan."],
+      ["Copiar la configuración", "En una serie generada y emparejada, copia su configuración a las de su misma variable (cada una conserva sus semillas, así que su ruido sigue siendo distinto)."],
+      ["Comparar unidades", "En la gráfica, la pestaña «variable en cada unidad» superpone las series de esa variable."],
+      ["Dummies", "De momento son siempre generales: valen igual para todas las unidades."],
     ] },
 ];
 

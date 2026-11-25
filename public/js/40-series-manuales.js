@@ -65,7 +65,9 @@ const avisoNoBinarios = (s) => (esDummy(s) && s.manual.noBinarios
 
 // ----- Leer texto: una columna de valores, o una tabla (copiada de Excel o de un CSV) -----
 // Devuelve { nombres, datos } con datos[fila][columna] = número o null.
-function interpretarTexto(texto) {
+// Con "logicos" (las dummy), TRUE/FALSE, VERDADERO/FALSO y sí/no se leen como 1 y 0.
+const VALORES_LOGICOS = { true: 1, false: 0, verdadero: 1, falso: 0, "sí": 1, si: 1, no: 0, yes: 1 };
+function interpretarTexto(texto, { logicos = false } = {}) {
   const lineas = texto.replace(/\r/g, "").split("\n");
   if (lineas.length && lineas[lineas.length - 1].trim() === "") lineas.pop(); // el salto de línea del final
   if (!lineas.some((l) => l.trim() !== "")) return { nombres: [], datos: [] };
@@ -80,6 +82,7 @@ function interpretarTexto(texto) {
   const numero = (t) => {
     t = t.trim();
     if (t === "") return null;
+    if (logicos && t.toLowerCase() in VALORES_LOGICOS) return VALORES_LOGICOS[t.toLowerCase()];
     const v = Number(comaSepara ? t : t.replace(",", "."));
     return Number.isFinite(v) ? v : NaN; // NaN = texto
   };
@@ -170,7 +173,7 @@ function cambioManual(s, escribirTexto = true) {
 
 // Toma los valores de un texto (escrito, pegado o leído de un archivo).
 function leerTexto(s, texto, ajustarEje) {
-  const tabla = interpretarTexto(texto);
+  const tabla = interpretarTexto(texto, { logicos: esDummy(s) });
   let y;
   if (tabla.nombres.length === 0) {
     y = Array(s.manual.y.length || 100).fill(null); // texto vacío: se conserva el número de puntos
@@ -548,6 +551,7 @@ function anadirSerieManual(origen, { dummy = false } = {}) {
   }
   recalcularManual(s);
   series.push(s);
+  anadirAlPanel(s);   // en un panel: una variable nueva (en todas las unidades, o general); las dummy no
   claseSeries = claseDe(s);
   activa = s;
   aplicarSerie(s);

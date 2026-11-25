@@ -37,17 +37,19 @@ function resumen(e, anomaliasAplicadas, faltantes) {
 
 function pintar() {
   const c = colores();
-  if (vista !== "todas" && !series.some((s) => s.id === vista)) vista = null;   // la serie que se veía ya no existe
-  const todas = vista === "todas";
-  const visibles = (todas ? seriesDeClase() : series.filter((s) => s.id === vista)).filter((s) => s.datos);
+  const deVariable = esVistaVariable(vista);   // en un panel: una variable en todas las unidades
+  if (vista !== "todas" && !deVariable && !series.some((s) => s.id === vista)) vista = null;   // la serie que se veía ya no existe
+  const todas = vista === "todas" || deVariable;
+  const visibles = seriesDeVista().filter((s) => s.datos);
   const dummies = claseSeries === "dummy";
 
   const trazas = [];
   let hayTendencia = false;
   let hayOcultos = false;
   const bandas = []; // zonas sin dato, sombreadas (solo en la vista de una serie)
-  for (const s of visibles) {
-    const color = colorDe(s, c);
+  for (const [indice, s] of visibles.entries()) {
+    // comparando unidades, todas son la misma variable (mismo color): cada unidad con un color distinto
+    const color = deVariable ? (indice < N_COLORES ? c.series[indice] : colorInicial(indice)) : colorDe(s, c);
     const { x, y } = s.datos;
     // Con varias series el tooltip lleva el nombre de la traza; en una sola sobra.
     const etiqueta = todas ? "%{fullData.name}" : "";
@@ -99,6 +101,10 @@ function pintar() {
   if (vista === null) {
     titulo.textContent = dummies ? "Variables dummy" : "";
     resumenEl.textContent = "";
+  } else if (deVariable) {
+    const v = panel && panel.variables.find((x) => `var:${x.id}` === vista);
+    titulo.textContent = v ? `${v.nombre} en cada ${nombreUnidadMinuscula()}` : "";
+    resumenEl.textContent = `${visibles.length} ${visibles.length === 1 ? "unidad" : "unidades"} superpuestas`;
   } else if (todas) {
     titulo.textContent = dummies ? "Todas las dummy" : "Todas las series";
     resumenEl.textContent = `${visibles.length} ${dummies ? "dummy" : "series"} superpuestas`;
@@ -243,8 +249,15 @@ function csvDeSeries(lista) {
   return "\ufeff" + filas.join("\r\n") + "\r\n";
 }
 
+// Las series que enseña la gráfica: una, todas las de la vista, o (en un panel) una variable en todas las unidades
+function seriesDeVista() {
+  if (vista === "todas") return seriesEnVista();
+  if (esVistaVariable(vista)) return series.filter((s) => `var:${s.variable}` === vista);
+  return series.filter((x) => x.id === vista);
+}
+
 function seriesParaDescargar() {
-  return (vista === "todas" ? seriesDeClase() : series.filter((x) => x.id === vista)).filter((s) => s.datos);
+  return seriesDeVista().filter((s) => s.datos);
 }
 
 botonDescargar.addEventListener("click", () => {
@@ -257,7 +270,7 @@ botonDescargar.addEventListener("click", () => {
 function pintarBotonDescargar() {
   const lista = seriesParaDescargar();
   botonDescargar.disabled = lista.length === 0;
-  botonDescargar.title = vista === "todas"
+  botonDescargar.title = vista === "todas" || esVistaVariable(vista)
     ? "Descarga los puntos de todas las series en un archivo CSV (se abre en Excel)"
     : "Descarga los puntos de esta serie en un archivo CSV (se abre en Excel)";
 }
@@ -271,7 +284,7 @@ function pintarAnalisis() {
 
 // Antes de pintar, se piden las series que aún no tienen datos (por ejemplo al abrir "Todas").
 async function repintar() {
-  const necesarias = vista === "todas" ? seriesDeClase() : series.filter((s) => s.id === vista);
+  const necesarias = seriesDeVista();
   await Promise.all(necesarias.filter((s) => !s.datos).map((s) => cargarSerie(s)));
   pintar();
 }

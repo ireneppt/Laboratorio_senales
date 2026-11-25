@@ -73,5 +73,23 @@ function imputacionDesdeGuardada(guardada, mapa) {
   if (entero(p.mi_iteraciones, 10, 500)) e.parametros.mi_iteraciones = p.mi_iteraciones;
   if (entero(p.mi_semilla, 0, 1000000)) e.parametros.mi_semilla = p.mi_semilla;
   if (["media", "mediana"].includes(p.mi_combinar)) e.parametros.mi_combinar = p.mi_combinar;
+  // proyectos de panel: qué se imputa (una serie o una variable en todas las unidades), las reglas de las explicativas
+  // de cada unidad, los métodos y la elección de la Selección
+  const gp = guardada && guardada.panel;
+  if (gp && typeof gp === "object") {
+    const r = gp.reglas || {};
+    const enteros = (lista) => (Array.isArray(lista) ? lista.filter(Number.isInteger) : []);
+    e.panel = {
+      modo: gp.modo === "variable" ? "variable" : "serie",
+      reglas: {
+        generales: enteros(r.generales).map((id) => mapa[id]).filter((id) => id !== undefined),
+        porUnidad: Object.fromEntries(Object.entries(r.porUnidad && typeof r.porUnidad === "object" ? r.porUnidad : {})
+          .map(([u, ids]) => [u, enteros(ids).map((id) => mapa[id]).filter((id) => id !== undefined)])),
+      },
+      metodos: (Array.isArray(gp.metodos) ? gp.metodos : []).filter((id) => METODOS_IMPUTACION.some((m) => m.id === id)),
+      seleccion: METODOS_IMPUTACION.some((m) => m.id === gp.seleccion) ? gp.seleccion : null,
+      porUnidad: Object.fromEntries(Object.entries(gp.porUnidad && typeof gp.porUnidad === "object" ? gp.porUnidad : {}).filter(([, m]) => METODOS_IMPUTACION.some((x) => x.id === m))),
+    };
+  }
   return e;
 }

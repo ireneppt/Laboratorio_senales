@@ -156,3 +156,63 @@ def imputar(y, quitados, explicativas, metodos, comparar_con=(), grupos=None, mo
         "referencia": REFERENCIA,
         "resultados": resultados,
     }
+
+
+# Medidas sin unidades: en el panel se da la media de las unidades (juntar los puntos de países con niveles distintos
+# inflaría el R² y la desviación de lo conocido). El MAE y el RMSE se calculan con todos los puntos juntos.
+MEDIAS_POR_UNIDAD = ("rmse_est", "r2", "d_r", "razon_var", "sesgo_corr", "cobertura", "anchura", "anchura_est", "interval_score")
+
+
+def imputar_panel(unidades, quitados, metodos, grupos=None, modo_dummy="separar"):
+    """Imputa la misma variable en varias unidades (países…), cada una con sus propias explicativas y los mismos tramos
+    quitados, y mide los errores del panel entero.
+
+    unidades: lista de {"nombre", "y", "explicativas": [series], "comparar_con": [series]}. Devuelve
+    {"unidades": [{"nombre", **resultado de imputar}], "panel": [{"metodo", "nombre", "grupo", "error", "metricas"}]}.
+    En "panel": n, MAE y RMSE con los puntos quitados de todas las unidades juntos; la mejora sobre la interpolación
+    lineal, también con todos juntos (1 − RMSE / RMSE de la interpolación); el resto, la media de las unidades donde
+    se puede calcular. Si el método falla en alguna unidad, el panel no tiene métricas y el error dice en cuáles.
+    """
+    if not unidades:
+        raise ErrorDeEntrada("El panel no tiene ninguna unidad")
+    detalle, referencias, reales = [], [], []
+    for u in unidades:
+        r = imputar(u["y"], quitados, u.get("explicativas", []), metodos, u.get("comparar_con", []), grupos, modo_dummy)
+        detalle.append({"nombre": u["nombre"], **r})
+        problema = preparar(u["y"], quitados, [])
+        reales.append(problema)
+        ref = imputar(u["y"], quitados, [], [{"metodo": REFERENCIA}], (), grupos, modo_dummy)["resultados"][0]
+        referencias.append(None if ref["error"] else np.array([np.nan if v is None else v for v in ref["imputado"]], dtype=float))
+
+    def errores(completas):
+        """Las diferencias imputado − real en los puntos quitados de todas las unidades (los que se han imputado)."""
+        juntos = []
+        for problema, completa in zip(reales, completas):
+            medibles = problema.quitado & ~np.isnan(completa)
+            juntos.append(completa[medibles] - problema.verdad[medibles])
+        return np.concatenate(juntos) if juntos else np.array([])
+
+    error_ref = errores(referencias) if all(r is not None for r in referencias) else None
+    panel = []
+    for k, pedido in enumerate(metodos):
+        filas = [d["resultados"][k] for d in detalle]
+        fila = {"metodo": pedido["metodo"], "nombre": filas[0]["nombre"], "grupo": filas[0]["grupo"]}
+        fallos = [f"{d['nombre']}: {f['error']}" for d, f in zip(detalle, filas) if f["error"]]
+        if fallos:
+            panel.append({**fila, "error": " · ".join(fallos), "metricas": None})
+            continue
+        completas = [np.array([np.nan if v is None else v for v in f["imputado"]], dtype=float) for f in filas]
+        e = errores(completas)
+        metricas = {"n": int(len(e)), "mae": None, "rmse": None, "mejora": None}
+        if len(e):
+            metricas["mae"] = redondear(np.mean(np.abs(e)))
+            rmse = float(np.sqrt(np.mean(e ** 2)))
+            metricas["rmse"] = redondear(rmse)
+            if error_ref is not None and len(error_ref):
+                rmse_ref = float(np.sqrt(np.mean(error_ref ** 2)))
+                metricas["mejora"] = redondear(1 - rmse / rmse_ref) if rmse_ref > 0 else None
+        for clave in MEDIAS_POR_UNIDAD:
+            valores = [f["metricas"][clave] for f in filas if f["metricas"].get(clave) is not None]
+            metricas[clave] = redondear(np.mean(valores)) if valores else None
+        panel.append({**fila, "error": None, "metricas": metricas})
+    return {"unidades": detalle, "panel": panel}
