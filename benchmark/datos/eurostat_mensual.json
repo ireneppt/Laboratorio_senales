@@ -1,0 +1,134 @@
+{
+  "fuente": "Eurostat, API de difusión (https://ec.europa.eu/eurostat/web/main/data/web-services)",
+  "paises": {
+    "ES": "España",
+    "DE": "Alemania",
+    "FR": "Francia",
+    "IT": "Italia",
+    "PT": "Portugal",
+    "NL": "Países Bajos"
+  },
+  "desde": "2005-01",
+  "hasta": "2024-12",
+  "descargado": "2026-11-25",
+  "series": {
+    "comercio_minorista": {
+      "tabla": "sts_trtu_m",
+      "filtros": {
+        "indic_bt": "VOL_SLS",
+        "nace_r2": "G47",
+        "s_adj": "NSA",
+        "unit": "I21"
+      },
+      "descripcion": "Comercio al por menor (sin vehículos), volumen de ventas, índice 2021 = 100"
+    },
+    "produccion_industrial": {
+      "tabla": "sts_inpr_m",
+      "filtros": {
+        "indic_bt": "PRD",
+        "nace_r2": "B-D",
+        "s_adj": "NSA",
+        "unit": "I21"
+      },
+      "descripcion": "Producción industrial (minería, manufacturas y energía), índice 2021 = 100"
+    },
+    "paro": {
+      "tabla": "une_rt_m",
+      "filtros": {
+        "age": "TOTAL",
+        "sex": "T",
+        "s_adj": "NSA",
+        "unit": "PC_ACT"
+      },
+      "descripcion": "Tasa de paro, % de la población activa"
+    },
+    "precios_ipca": {
+      "tabla": "prc_hicp_midx",
+      "filtros": {
+        "coicop": "CP00",
+        "unit": "I15"
+      },
+      "descripcion": "Índice de precios de consumo armonizado (IPCA), general, índice 2015 = 100"
+    },
+    "confianza_consumidor": {
+      "tabla": "ei_bsco_m",
+      "filtros": {
+        "indic": "BS-CSMCI",
+        "s_adj": "NSA",
+        "unit": "BAL"
+      },
+      "descripcion": "Indicador de confianza del consumidor, saldo de respuestas"
+    }
+  },
+  "faltan": {
+    "ES": {
+      "comercio_minorista": [],
+      "produccion_industrial": [],
+      "paro": [],
+      "precios_ipca": [],
+      "confianza_consumidor": []
+    },
+    "DE": {
+      "comercio_minorista": [],
+      "produccion_industrial": [],
+      "paro": [
+        "2005-01",
+        "2005-02",
+        "2005-03",
+        "2005-04",
+        "2005-05",
+        "2005-06",
+        "2005-07",
+        "2005-08",
+        "2005-09",
+        "2005-10",
+        "2005-11",
+        "2005-12",
+        "2006-01",
+        "2006-02",
+        "2006-03",
+        "2006-04",
+        "2006-05",
+        "2006-06",
+        "2006-07",
+        "2006-08",
+        "2006-09",
+        "2006-10",
+        "2006-11",
+        "2006-12"
+      ],
+      "precios_ipca": [],
+      "confianza_consumidor": []
+    },
+    "FR": {
+      "comercio_minorista": [],
+      "produccion_industrial": [],
+      "paro": [],
+      "precios_ipca": [],
+      "confianza_consumidor": []
+    },
+    "IT": {
+      "comercio_minorista": [],
+      "produccion_industrial": [],
+      "paro": [],
+      "precios_ipca": [],
+      "confianza_consumidor": [
+        "2020-04"
+      ]
+    },
+    "PT": {
+      "comercio_minorista": [],
+      "produccion_industrial": [],
+      "paro": [],
+      "precios_ipca": [],
+      "confianza_consumidor": []
+    },
+    "NL": {
+      "comercio_minorista": [],
+      "produccion_industrial": [],
+      "paro": [],
+      "precios_ipca": [],
+      "confianza_consumidor": []
+    }
+  }
+}

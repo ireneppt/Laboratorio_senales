@@ -21,13 +21,14 @@ CARPETA = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(CARPETA))
 sys.path.insert(0, CARPETA)
 
-from comparar import EXPLICADA, cargar, indice, pedidos_de_la_herramienta  # noqa: E402
+from comparar import cargar, pedidos_de_la_herramienta  # noqa: E402
 
 from senales.imputacion import con_explicativas, imputar, multiple  # noqa: E402
 from senales.imputacion.preparar import preparar  # noqa: E402
 
 SALIDA = os.path.join(CARPETA, "comprobacion")
-EXTRACCIONES = 200      # de los métodos aleatorios, para comparar su distribución (no punto a punto)
+PAIS, EXPLICADA = "ES", "comercio_minorista"
+EXTRACCIONES = 200     # de los métodos aleatorios, para comparar su distribución (no punto a punto)
 
 CASOS = {
     "meses_sueltos": ["2006-03", "2007-11", "2009-06", "2011-01", "2012-08", "2014-04", "2015-12", "2017-07",
@@ -43,11 +44,12 @@ def _texto(v):
 
 def main():
     os.makedirs(SALIDA, exist_ok=True)
-    fechas, series = cargar()
+    fechas, series = cargar(PAIS)
     y = series[EXPLICADA]
     nombres_x = [c for c in series if c != EXPLICADA]
+    indice = fechas.index
     for caso, huecos in CASOS.items():
-        tramos = [(indice(fechas, h), indice(fechas, h)) if isinstance(h, str) else (indice(fechas, h[0]), indice(fechas, h[1]))
+        tramos = [(indice(h), indice(h)) if isinstance(h, str) else (indice(h[0]), indice(h[1]))
                   for h in huecos]
         quitado = np.zeros(len(y), dtype=bool)
         for a, b in tramos:
