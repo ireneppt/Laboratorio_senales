@@ -13,3 +13,4 @@ resultados/*salida.txt
 # comprobación a mano: los CSV intermedios y los PDF de cada caso
 comprobacion/*.csv
 comprobacion/*_aleatorios.pdf
+comprobacion/*_kalman.pdf

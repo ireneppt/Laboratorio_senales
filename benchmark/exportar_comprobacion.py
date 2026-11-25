@@ -8,6 +8,8 @@ Para cada caso escribe en benchmark/comprobacion/:
 - <caso>_programa.csv: fecha, original, con_huecos y una columna por método con lo que imputa la herramienta.
 - <caso>_programa_aleatorios.csv: para los dos métodos aleatorios (regresión estocástica e imputación múltiple),
   200 extracciones de cada hueco (fecha, metodo, extraccion, valor), para comparar su distribución con la de R.
+- <caso>_kalman.csv: fecha, original, con_huecos y lo que imputa el Kalman de statsmodels (el rival del banco de
+  pruebas, sin explicativas), para compararlo con imputeTS::na_kalman de R (comprobar_kalman.R).
 
 Los casos son fijos, siempre los mismos huecos: unos meses sueltos, un bloque de 6 meses y la crisis de 2008.
 """
@@ -21,7 +23,7 @@ CARPETA = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(CARPETA))
 sys.path.insert(0, CARPETA)
 
-from comparar import cargar, pedidos_de_la_herramienta  # noqa: E402
+from comparar import _kalman, cargar, pedidos_de_la_herramienta  # noqa: E402
 
 from senales.imputacion import con_explicativas, imputar, multiple  # noqa: E402
 from senales.imputacion.preparar import preparar  # noqa: E402
@@ -85,6 +87,14 @@ def main():
                 for k, completa in enumerate(series_completadas, 1):
                     for i in huecos_i:
                         w.writerow([fechas[i], metodo, k, _texto(completa[i])])
+
+        # el Kalman de statsmodels (tendencia lineal local + estacionalidad de 12 meses), el rival del banco de pruebas
+        kalman = _kalman(con_huecos)
+        with open(os.path.join(SALIDA, f"{caso}_kalman.csv"), "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["fecha", "original", "con_huecos", "statsmodels"])
+            for i, fecha in enumerate(fechas):
+                w.writerow([fecha, _texto(y[i]), _texto(con_huecos[i]), _texto(kalman[i])])
         print(f"{caso:14s} {int(quitado.sum()):3d} meses quitados")
     print(f"Guardado en {SALIDA}")
 
