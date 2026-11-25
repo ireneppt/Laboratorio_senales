@@ -1,0 +1,15 @@
+# Lo que se regenera con los scripts (ver el principio de cada uno). Se guardan los scripts, los datos de Eurostat,
+# resultados/resumen.csv y comprobacion/informe_comprobacion.pdf.
+
+# temporales de R y de MATLAB
+.RDataTmp
+.Rhistory
+html/
+
+# capa 2: el detalle de cada repetición y la salida por pantalla
+resultados/detalle.csv
+resultados/salida.txt
+
+# comprobación a mano: los CSV intermedios y los PDF de cada caso
+comprobacion/*.csv
+comprobacion/*_aleatorios.pdf

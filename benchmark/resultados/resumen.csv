@@ -1,0 +1,172 @@
+escenario,metodo,nombre,origen,repeticiones,completo_%,rmse,rmse_est,mae,d_r,razon_var,cobertura_95,posicion_media,gana_%
+puntos_al_azar,media,Media,herramienta,30,100.0,13.041906,0.997194,10.304437,0.471227,0.0,,17.766667,0.0
+puntos_al_azar,mediana,Mediana,herramienta,30,100.0,12.990764,0.993566,9.839444,0.497919,0.0,,17.566667,0.0
+puntos_al_azar,regresion,Regresión,herramienta,30,100.0,8.891219,0.679743,6.246487,0.67975,0.537825,0.927778,5.8,0.0
+puntos_al_azar,regresion_estocastica,Regresión estocástica,herramienta,30,100.0,12.424423,0.948854,9.572884,0.503315,0.970755,,16.4,0.0
+puntos_al_azar,em,EM (esperanza-maximización),herramienta,30,100.0,8.891219,0.679743,6.246487,0.67975,0.537825,0.927778,6.666667,0.0
+puntos_al_azar,imputacion_multiple,Imputación múltiple (MCMC),herramienta,30,100.0,9.846104,0.752288,7.218049,0.626775,0.649302,,10.566667,0.0
+puntos_al_azar,ultimo_valor,Último valor conocido,herramienta,30,100.0,10.694881,0.817387,8.359722,0.571088,1.045002,,13.5,0.0
+puntos_al_azar,siguiente_valor,Siguiente valor conocido,herramienta,30,100.0,11.429049,0.87285,8.859028,0.544149,1.107097,,14.9,0.0
+puntos_al_azar,media_movil,Media móvil centrada,herramienta,30,100.0,9.387337,0.717458,6.908474,0.645671,0.695592,,8.8,0.0
+puntos_al_azar,media_movil_atras,Media móvil (solo anteriores),herramienta,30,100.0,10.14815,0.775413,7.509445,0.612853,0.819439,,11.666667,0.0
+puntos_al_azar,media_movil_pond,Media móvil ponderada centrada,herramienta,30,100.0,9.001917,0.688065,6.420029,0.67157,0.703954,,6.733333,0.0
+puntos_al_azar,media_movil_pond_atras,Media móvil ponderada (solo anteriores),herramienta,30,100.0,9.929506,0.758805,7.392272,0.619729,0.834684,,11.0,0.0
+puntos_al_azar,media_estacional,Media estacional,herramienta,30,100.0,9.329345,0.712525,7.422758,0.614599,0.489005,,9.8,0.0
+puntos_al_azar,interpolacion,Interpolación lineal,herramienta,30,100.0,9.10424,0.695794,6.84044,0.649889,0.831255,,6.833333,0.0
+puntos_al_azar,polinomica,Interpolación polinómica (spline cúbica),herramienta,30,100.0,10.156627,0.776075,8.260906,0.574949,1.1023,,11.866667,0.0
+puntos_al_azar,pchip,Interpolación PCHIP,herramienta,30,100.0,9.245678,0.706586,7.02778,0.639809,0.869633,,8.133333,0.0
+puntos_al_azar,makima,Interpolación makima,herramienta,30,100.0,9.301508,0.710848,7.07927,0.637058,0.881536,,9.0,0.0
+puntos_al_azar,kalman,Kalman estructural (externo),externo,30,100.0,2.869175,0.219213,2.058594,0.892393,0.938122,,1.8,20.0
+puntos_al_azar,kalman_explicativas,Kalman estructural con explicativas (externo),externo,30,100.0,2.332121,0.178094,1.64064,0.914525,0.954495,,1.2,80.0
+puntos_mar_paro,media,Media,herramienta,30,100.0,14.318237,1.100995,12.64716,0.090727,0.0,,18.633333,0.0
+puntos_mar_paro,mediana,Mediana,herramienta,30,100.0,12.2892,0.944957,10.575278,0.236068,0.0,,16.166667,0.0
+puntos_mar_paro,regresion,Regresión,herramienta,30,100.0,6.725071,0.516999,5.210534,0.625564,0.314287,0.984722,3.633333,0.0
+puntos_mar_paro,regresion_estocastica,Regresión estocástica,herramienta,30,100.0,11.37059,0.873681,9.011808,0.354646,1.306358,,15.333333,0.0
+puntos_mar_paro,em,EM (esperanza-maximización),herramienta,30,100.0,6.725071,0.516999,5.210534,0.625564,0.314287,0.983333,4.566667,0.0
+puntos_mar_paro,imputacion_multiple,Imputación múltiple (MCMC),herramienta,30,100.0,7.831259,0.601941,6.174261,0.555216,0.566068,,7.933333,0.0
+puntos_mar_paro,ultimo_valor,Último valor conocido,herramienta,30,100.0,10.148947,0.779848,8.122778,0.416734,1.194316,,13.333333,0.0
+puntos_mar_paro,siguiente_valor,Siguiente valor conocido,herramienta,30,100.0,10.144763,0.77913,7.784861,0.440203,1.16999,,12.933333,0.0
+puntos_mar_paro,media_movil,Media móvil centrada,herramienta,30,100.0,7.568249,0.581684,5.974122,0.570162,0.548825,,6.933333,0.0
+puntos_mar_paro,media_movil_atras,Media móvil (solo anteriores),herramienta,30,100.0,8.544031,0.656793,6.655647,0.520399,0.730363,,10.166667,0.0
+puntos_mar_paro,media_movil_pond,Media móvil ponderada centrada,herramienta,30,100.0,7.579088,0.58253,5.825285,0.580807,0.57407,,6.566667,0.0
+puntos_mar_paro,media_movil_pond_atras,Media móvil ponderada (solo anteriores),herramienta,30,100.0,8.581855,0.659744,6.668368,0.519965,0.773973,,10.333333,0.0
+puntos_mar_paro,media_estacional,Media estacional,herramienta,30,100.0,13.81789,1.062356,12.393283,0.108171,0.681431,,18.066667,0.0
+puntos_mar_paro,interpolacion,Interpolación lineal,herramienta,30,100.0,8.326294,0.639879,6.534816,0.530303,0.773862,,8.566667,0.0
+puntos_mar_paro,polinomica,Interpolación polinómica (spline cúbica),herramienta,30,100.0,10.71318,0.823292,8.634283,0.377951,1.466745,,13.766667,0.0
+puntos_mar_paro,pchip,Interpolación PCHIP,herramienta,30,100.0,8.494142,0.652746,6.675359,0.519959,0.835331,,9.4,0.0
+puntos_mar_paro,makima,Interpolación makima,herramienta,30,100.0,8.724563,0.670548,6.876344,0.504903,0.88229,,10.666667,0.0
+puntos_mar_paro,kalman,Kalman estructural (externo),externo,30,100.0,2.636697,0.202754,2.020587,0.8542,1.103736,,1.9,10.0
+puntos_mar_paro,kalman_explicativas,Kalman estructural con explicativas (externo),externo,30,100.0,2.14729,0.165053,1.742568,0.874675,1.105734,,1.1,90.0
+puntos_mnar_bajos,media,Media,herramienta,30,100.0,17.224796,1.361839,15.175597,-0.071953,0.0,,18.966667,0.0
+puntos_mnar_bajos,mediana,Mediana,herramienta,30,100.0,14.980921,1.184435,12.742917,0.077849,0.0,,17.5,0.0
+puntos_mnar_bajos,regresion,Regresión,herramienta,30,100.0,12.029993,0.951114,8.253828,0.399874,0.465156,0.902778,12.6,0.0
+puntos_mnar_bajos,regresion_estocastica,Regresión estocástica,herramienta,30,100.0,14.650091,1.157932,11.162481,0.189368,1.257922,,16.933333,0.0
+puntos_mnar_bajos,em,EM (esperanza-maximización),herramienta,30,100.0,12.029993,0.951114,8.253829,0.399874,0.465156,0.897222,13.533333,0.0
+puntos_mnar_bajos,imputacion_multiple,Imputación múltiple (MCMC),herramienta,30,100.0,12.566609,0.993422,8.963941,0.34909,0.665555,,14.233333,0.0
+puntos_mnar_bajos,ultimo_valor,Último valor conocido,herramienta,30,100.0,10.745733,0.849416,8.364722,0.395059,0.986868,,10.0,0.0
+puntos_mnar_bajos,siguiente_valor,Siguiente valor conocido,herramienta,30,100.0,10.669007,0.843474,8.261806,0.400254,0.975864,,9.7,0.0
+puntos_mnar_bajos,media_movil,Media móvil centrada,herramienta,30,100.0,10.460748,0.827112,7.878542,0.427419,0.405013,,8.733333,0.0
+puntos_mnar_bajos,media_movil_atras,Media móvil (solo anteriores),herramienta,30,100.0,11.660373,0.921977,8.812965,0.359623,0.557971,,12.366667,0.0
+puntos_mnar_bajos,media_movil_pond,Media móvil ponderada centrada,herramienta,30,100.0,9.780984,0.773489,7.424643,0.461099,0.41746,,6.533333,0.0
+puntos_mnar_bajos,media_movil_pond_atras,Media móvil ponderada (solo anteriores),herramienta,30,100.0,11.098123,0.87756,8.388355,0.391846,0.598112,,10.333333,0.0
+puntos_mnar_bajos,media_estacional,Media estacional,herramienta,30,100.0,13.108675,1.036267,10.927486,0.20131,0.489716,,14.766667,0.0
+puntos_mnar_bajos,interpolacion,Interpolación lineal,herramienta,30,100.0,9.027494,0.713873,7.202422,0.478711,0.635791,,5.1,0.0
+puntos_mnar_bajos,polinomica,Interpolación polinómica (spline cúbica),herramienta,30,100.0,9.588414,0.757902,7.847848,0.432789,1.292508,,6.9,0.0
+puntos_mnar_bajos,pchip,Interpolación PCHIP,herramienta,30,100.0,8.895391,0.703358,7.153593,0.48151,0.722491,,4.533333,0.0
+puntos_mnar_bajos,makima,Interpolación makima,herramienta,30,100.0,8.830632,0.698208,7.137734,0.482386,0.796156,,4.266667,0.0
+puntos_mnar_bajos,kalman,Kalman estructural (externo),externo,30,100.0,6.30762,0.498719,3.202353,0.767745,0.68498,,2.0,0.0
+puntos_mnar_bajos,kalman_explicativas,Kalman estructural con explicativas (externo),externo,30,100.0,4.482165,0.354397,2.439486,0.822807,0.706613,,1.0,100.0
+bloque_3,media,Media,herramienta,30,100.0,10.519633,0.804557,9.724884,-0.014758,0.0,,11.366667,0.0
+bloque_3,mediana,Mediana,herramienta,30,100.0,10.019599,0.766588,9.155556,0.003711,0.0,,10.266667,0.0
+bloque_3,regresion,Regresión,herramienta,30,100.0,7.078871,0.540445,5.657661,0.278116,0.108155,0.922222,7.0,3.333333
+bloque_3,regresion_estocastica,Regresión estocástica,herramienta,30,100.0,11.697287,0.892177,10.318212,-0.127965,7.897314,,13.3,0.0
+bloque_3,em,EM (esperanza-maximización),herramienta,30,100.0,7.078871,0.540445,5.657661,0.278116,0.108155,0.922222,8.0,0.0
+bloque_3,imputacion_multiple,Imputación múltiple (MCMC),herramienta,30,100.0,7.728205,0.590094,6.248813,0.203512,1.964302,,8.633333,3.333333
+bloque_3,ultimo_valor,Último valor conocido,herramienta,30,100.0,10.708797,0.816504,9.417778,-0.008908,0.0,,12.5,0.0
+bloque_3,siguiente_valor,Siguiente valor conocido,herramienta,30,100.0,9.816748,0.748944,8.656667,0.084814,0.0,,10.566667,0.0
+bloque_3,media_movil,Media móvil centrada,herramienta,30,100.0,8.50822,0.649017,7.065747,0.118113,0.0,,9.9,0.0
+bloque_3,media_movil_atras,Media móvil (solo anteriores),herramienta,30,100.0,9.459486,0.720994,8.030373,0.054921,0.0,,11.2,0.0
+bloque_3,media_movil_pond,Media móvil ponderada centrada,herramienta,30,100.0,8.564407,0.653304,7.061862,0.123097,0.323751,,10.566667,0.0
+bloque_3,media_movil_pond_atras,Media móvil ponderada (solo anteriores),herramienta,30,100.0,9.300687,0.709008,7.949437,0.053341,0.084179,,10.966667,0.0
+bloque_3,media_estacional,Media estacional,herramienta,30,100.0,7.168537,0.54776,6.960862,0.166641,1.192378,,7.966667,10.0
+bloque_3,interpolacion,Interpolación lineal,herramienta,30,100.0,9.434092,0.719569,7.940556,0.028612,2.024185,,11.7,0.0
+bloque_3,polinomica,Interpolación polinómica (spline cúbica),herramienta,30,100.0,13.729561,1.047043,12.217786,-0.2402,10.106547,,16.466667,0.0
+bloque_3,pchip,Interpolación PCHIP,herramienta,30,100.0,9.916931,0.756399,8.434134,-0.025113,3.497961,,12.766667,0.0
+bloque_3,makima,Interpolación makima,herramienta,30,100.0,10.324358,0.787466,8.843663,-0.042489,5.742201,,12.533333,0.0
+bloque_3,kalman,Kalman estructural (externo),externo,30,100.0,2.169153,0.165213,1.928491,0.693753,1.068929,,2.4,36.666667
+bloque_3,kalman_explicativas,Kalman estructural con explicativas (externo),externo,30,100.0,1.761599,0.134258,1.551682,0.730521,0.943137,,1.9,46.666667
+bloque_6,media,Media,herramienta,30,100.0,12.015493,0.918682,10.598444,0.110966,0.0,,13.933333,0.0
+bloque_6,mediana,Mediana,herramienta,30,100.0,11.253341,0.860658,9.715,0.177434,0.0,,12.633333,0.0
+bloque_6,regresion,Regresión,herramienta,30,100.0,8.805993,0.672616,6.839591,0.442308,0.027538,0.922222,9.0,0.0
+bloque_6,regresion_estocastica,Regresión estocástica,herramienta,30,100.0,11.790748,0.899384,9.841396,0.154862,1.73977,,14.533333,0.0
+bloque_6,em,EM (esperanza-maximización),herramienta,30,100.0,8.805993,0.672616,6.839591,0.442308,0.027538,0.916667,10.0,0.0
+bloque_6,imputacion_multiple,Imputación múltiple (MCMC),herramienta,30,100.0,10.100637,0.771121,7.943709,0.327246,0.392964,,12.366667,0.0
+bloque_6,ultimo_valor,Último valor conocido,herramienta,30,100.0,9.555582,0.729309,7.547778,0.359834,0.0,,9.966667,0.0
+bloque_6,siguiente_valor,Siguiente valor conocido,herramienta,30,100.0,10.441555,0.796407,8.322222,0.31929,0.0,,11.033333,0.0
+bloque_6,media_movil,Media móvil centrada,herramienta,30,100.0,8.67572,0.662302,6.463336,0.459038,0.0,,8.866667,0.0
+bloque_6,media_movil_atras,Media móvil (solo anteriores),herramienta,30,100.0,9.25598,0.706392,7.203333,0.371028,0.0,,10.933333,0.0
+bloque_6,media_movil_pond,Media móvil ponderada centrada,herramienta,30,100.0,8.862777,0.676286,6.712092,0.418387,0.079038,,9.033333,0.0
+bloque_6,media_movil_pond_atras,Media móvil ponderada (solo anteriores),herramienta,30,100.0,9.089535,0.693585,7.027545,0.384087,0.007932,,10.266667,0.0
+bloque_6,media_estacional,Media estacional,herramienta,30,100.0,7.991575,0.611196,7.364428,0.35849,0.977436,,7.733333,0.0
+bloque_6,interpolacion,Interpolación lineal,herramienta,30,100.0,9.481554,0.723197,7.373336,0.338451,0.190781,,9.566667,0.0
+bloque_6,polinomica,Interpolación polinómica (spline cúbica),herramienta,30,100.0,17.272731,1.316866,15.292627,-0.111662,1.21592,,16.266667,0.0
+bloque_6,pchip,Interpolación PCHIP,herramienta,30,100.0,9.705243,0.740163,7.624228,0.31986,0.283686,,9.9,0.0
+bloque_6,makima,Interpolación makima,herramienta,30,100.0,10.163812,0.775198,8.197361,0.292817,0.318888,,10.466667,0.0
+bloque_6,kalman,Kalman estructural (externo),externo,30,100.0,3.12231,0.239111,2.483272,0.804633,0.942454,,2.2,30.0
+bloque_6,kalman_explicativas,Kalman estructural con explicativas (externo),externo,30,100.0,2.545586,0.194772,2.056969,0.829278,0.973766,,1.3,70.0
+bloque_12,media,Media,herramienta,30,100.0,11.959707,0.914935,10.398054,0.091644,0.0,,14.266667,0.0
+bloque_12,mediana,Mediana,herramienta,30,100.0,11.073266,0.84784,9.363333,0.18469,0.0,,11.933333,0.0
+bloque_12,regresion,Regresión,herramienta,30,100.0,8.624514,0.657107,6.395349,0.436767,0.03375,0.941667,7.233333,0.0
+bloque_12,regresion_estocastica,Regresión estocástica,herramienta,30,100.0,12.283934,0.935436,9.879523,0.122709,1.434691,,14.766667,0.0
+bloque_12,em,EM (esperanza-maximización),herramienta,30,100.0,8.624514,0.657107,6.395349,0.436767,0.03375,0.927778,8.233333,0.0
+bloque_12,imputacion_multiple,Imputación múltiple (MCMC),herramienta,30,100.0,9.23028,0.702862,7.050457,0.367405,0.287656,,10.433333,0.0
+bloque_12,ultimo_valor,Último valor conocido,herramienta,30,100.0,10.779889,0.82047,8.573056,0.29122,0.0,,11.433333,0.0
+bloque_12,siguiente_valor,Siguiente valor conocido,herramienta,30,100.0,10.082545,0.768699,7.898056,0.313262,0.0,,9.4,0.0
+bloque_12,media_movil,Media móvil centrada,herramienta,30,100.0,8.304162,0.632936,6.038147,0.462958,0.0,,6.733333,0.0
+bloque_12,media_movil_atras,Media móvil (solo anteriores),herramienta,30,100.0,9.676469,0.737043,7.639911,0.321372,0.0,,10.9,0.0
+bloque_12,media_movil_pond,Media móvil ponderada centrada,herramienta,30,100.0,8.777577,0.668694,6.534257,0.414987,0.092454,,8.5,0.0
+bloque_12,media_movil_pond_atras,Media móvil ponderada (solo anteriores),herramienta,30,100.0,9.623447,0.733054,7.537809,0.332417,0.006039,,10.733333,0.0
+bloque_12,media_estacional,Media estacional,herramienta,30,100.0,7.832477,0.600175,7.086114,0.375867,1.012589,,8.166667,6.666667
+bloque_12,interpolacion,Interpolación lineal,herramienta,30,100.0,10.059467,0.766197,7.763482,0.31479,0.148439,,10.5,0.0
+bloque_12,polinomica,Interpolación polinómica (spline cúbica),herramienta,30,100.0,28.352065,2.156309,25.201406,-0.394444,2.412959,,18.566667,0.0
+bloque_12,pchip,Interpolación PCHIP,herramienta,30,100.0,10.745261,0.8181,8.498391,0.261261,0.176064,,11.533333,0.0
+bloque_12,makima,Interpolación makima,herramienta,30,100.0,13.29866,1.011578,10.977444,0.137818,0.354962,,13.4,0.0
+bloque_12,kalman,Kalman estructural (externo),externo,30,100.0,3.170975,0.2421,2.427132,0.793637,0.981331,,1.866667,33.333333
+bloque_12,kalman_explicativas,Kalman estructural con explicativas (externo),externo,30,100.0,2.671958,0.20387,2.092454,0.82059,1.003644,,1.4,60.0
+crisis_2008,media,Media,herramienta,1,100.0,13.457184,1.027275,10.360417,0.301806,0.0,,17.0,0.0
+crisis_2008,mediana,Mediana,herramienta,1,100.0,15.151815,1.156637,12.241667,0.175028,0.0,,18.0,0.0
+crisis_2008,regresion,Regresión,herramienta,1,100.0,9.607241,0.733384,6.636525,0.552761,0.230237,0.916667,6.0,0.0
+crisis_2008,regresion_estocastica,Regresión estocástica,herramienta,1,100.0,12.946138,0.988263,11.11945,0.250655,0.733781,,16.0,0.0
+crisis_2008,em,EM (esperanza-maximización),herramienta,1,100.0,9.607241,0.733384,6.636525,0.552761,0.230237,0.916667,7.0,0.0
+crisis_2008,imputacion_multiple,Imputación múltiple (MCMC),herramienta,1,100.0,11.121829,0.849002,7.55235,0.491043,0.38551,,14.0,0.0
+crisis_2008,ultimo_valor,Último valor conocido,herramienta,1,100.0,9.955233,0.759948,7.066667,0.523774,0.0,,8.0,0.0
+crisis_2008,siguiente_valor,Siguiente valor conocido,herramienta,1,100.0,9.987993,0.762449,7.066667,0.523774,0.0,,11.0,0.0
+crisis_2008,media_movil,Media móvil centrada,herramienta,1,100.0,9.421371,0.719195,7.427783,0.499438,0.0,,5.0,0.0
+crisis_2008,media_movil_atras,Media móvil (solo anteriores),herramienta,1,100.0,10.335497,0.788976,8.655567,0.416697,0.0,,13.0,0.0
+crisis_2008,media_movil_pond,Media móvil ponderada centrada,herramienta,1,100.0,9.095516,0.69432,6.853342,0.53815,0.027486,,4.0,0.0
+crisis_2008,media_movil_pond_atras,Media móvil ponderada (solo anteriores),herramienta,1,100.0,10.244659,0.782042,8.516992,0.426036,0.002208,,12.0,0.0
+crisis_2008,media_estacional,Media estacional,herramienta,1,100.0,4.710434,0.359578,3.82515,0.742221,0.618013,,3.0,0.0
+crisis_2008,interpolacion,Interpolación lineal,herramienta,1,100.0,9.964631,0.760665,7.058983,0.524292,8e-06,,9.0,0.0
+crisis_2008,polinomica,Interpolación polinómica (spline cúbica),herramienta,1,100.0,49.758214,3.79837,45.666358,-0.675059,3.140949,,19.0,0.0
+crisis_2008,pchip,Interpolación PCHIP,herramienta,1,100.0,9.972975,0.761302,7.056875,0.524434,7e-06,,10.0,0.0
+crisis_2008,makima,Interpolación makima,herramienta,1,100.0,12.203057,0.931539,9.052942,0.389918,0.027703,,15.0,0.0
+crisis_2008,kalman,Kalman estructural (externo),externo,1,100.0,2.110168,0.161083,1.767004,0.880921,0.759734,,1.0,100.0
+crisis_2008,kalman_explicativas,Kalman estructural con explicativas (externo),externo,1,100.0,3.923754,0.299526,3.182423,0.785535,1.005558,,2.0,0.0
+confinamiento_2020,media,Media,herramienta,1,100.0,20.26098,1.573138,16.310267,0.322288,0.0,,14.0,0.0
+confinamiento_2020,mediana,Mediana,herramienta,1,100.0,18.428782,1.430879,14.6,0.393352,0.0,,12.0,0.0
+confinamiento_2020,regresion,Regresión,herramienta,1,100.0,22.3447,1.734926,17.7987,0.260442,0.011953,0.5,17.0,0.0
+confinamiento_2020,regresion_estocastica,Regresión estocástica,herramienta,1,100.0,23.724916,1.842091,20.0465,0.167043,0.072559,,19.0,0.0
+confinamiento_2020,em,EM (esperanza-maximización),herramienta,1,100.0,22.3447,1.734926,17.7987,0.260442,0.011953,0.5,18.0,0.0
+confinamiento_2020,imputacion_multiple,Imputación múltiple (MCMC),herramienta,1,100.0,20.292483,1.575584,15.413983,0.35953,0.056725,,15.0,0.0
+confinamiento_2020,ultimo_valor,Último valor conocido,herramienta,1,100.0,13.964956,1.084291,12.033333,0.5,0.0,,7.0,0.0
+confinamiento_2020,siguiente_valor,Siguiente valor conocido,herramienta,1,100.0,15.468894,1.201063,12.033333,0.5,0.0,,8.0,0.0
+confinamiento_2020,media_movil,Media móvil centrada,herramienta,1,100.0,18.070317,1.403047,14.244467,0.408125,0.0,,11.0,0.0
+confinamiento_2020,media_movil_atras,Media móvil (solo anteriores),herramienta,1,100.0,20.637262,1.602354,16.644467,0.308402,0.0,,16.0,0.0
+confinamiento_2020,media_movil_pond,Media móvil ponderada centrada,herramienta,1,100.0,17.520848,1.360384,13.434133,0.441795,0.002214,,10.0,0.0
+confinamiento_2020,media_movil_pond_atras,Media móvil ponderada (solo anteriores),herramienta,1,100.0,18.484406,1.435198,14.794517,0.385269,0.006963,,13.0,0.0
+confinamiento_2020,media_estacional,Media estacional,herramienta,1,100.0,13.750134,1.067612,9.512533,0.604742,0.106957,,5.0,0.0
+confinamiento_2020,interpolacion,Interpolación lineal,herramienta,1,100.0,13.939036,1.082279,11.1762,0.535615,0.005218,,6.0,0.0
+confinamiento_2020,polinomica,Interpolación polinómica (spline cúbica),herramienta,1,100.0,13.24161,1.028128,11.115183,0.53815,0.035474,,3.0,0.0
+confinamiento_2020,pchip,Interpolación PCHIP,herramienta,1,100.0,13.648348,1.059709,11.17955,0.535476,0.005414,,4.0,0.0
+confinamiento_2020,makima,Interpolación makima,herramienta,1,100.0,13.030129,1.011708,11.0725,0.539924,0.009017,,2.0,0.0
+confinamiento_2020,kalman,Kalman estructural (externo),externo,1,100.0,16.177886,1.256111,12.275493,0.489938,0.087207,,9.0,0.0
+confinamiento_2020,kalman_explicativas,Kalman estructural con explicativas (externo),externo,1,100.0,11.594543,0.900244,8.346035,0.653212,0.208972,,1.0,100.0
+ultimos_6_meses,media,Media,herramienta,1,100.0,9.955681,0.75529,6.9392,0.432247,0.0,,8.0,0.0
+ultimos_6_meses,mediana,Mediana,herramienta,1,100.0,11.753227,0.891661,9.283333,0.240455,0.0,,13.0,0.0
+ultimos_6_meses,regresion,Regresión,herramienta,1,100.0,13.967395,1.05964,11.720483,0.041051,0.033114,0.833333,15.0,0.0
+ultimos_6_meses,regresion_estocastica,Regresión estocástica,herramienta,1,100.0,13.31683,1.010284,11.295333,0.075836,0.217859,,14.0,0.0
+ultimos_6_meses,em,EM (esperanza-maximización),herramienta,1,100.0,13.967395,1.05964,11.720483,0.041051,0.033114,0.833333,16.0,0.0
+ultimos_6_meses,imputacion_multiple,Imputación múltiple (MCMC),herramienta,1,100.0,16.953723,1.286198,15.11895,-0.191596,0.078048,,18.0,0.0
+ultimos_6_meses,ultimo_valor,Último valor conocido,herramienta,1,100.0,9.117657,0.691713,6.083333,0.502273,0.0,,3.0,0.0
+ultimos_6_meses,siguiente_valor,Siguiente valor conocido,herramienta,1,0.0,,,,,,,,0.0
+ultimos_6_meses,media_movil,Media móvil centrada,herramienta,1,100.0,10.247195,0.777406,7.283333,0.404091,0.0,,11.0,0.0
+ultimos_6_meses,media_movil_atras,Media móvil (solo anteriores),herramienta,1,100.0,10.247195,0.777406,7.283333,0.404091,0.0,,12.0,0.0
+ultimos_6_meses,media_movil_pond,Media móvil ponderada centrada,herramienta,1,100.0,10.001034,0.758731,6.966467,0.430016,0.000547,,9.0,0.0
+ultimos_6_meses,media_movil_pond_atras,Media móvil ponderada (solo anteriores),herramienta,1,100.0,10.001034,0.758731,6.966467,0.430016,0.000547,,10.0,0.0
+ultimos_6_meses,media_estacional,Media estacional,herramienta,1,100.0,15.2698,1.158447,15.17985,-0.194839,1.261277,,17.0,0.0
+ultimos_6_meses,interpolacion,Interpolación lineal,herramienta,1,100.0,9.117657,0.691713,6.083333,0.502273,0.0,,4.0,0.0
+ultimos_6_meses,polinomica,Interpolación polinómica (spline cúbica),herramienta,1,100.0,9.117657,0.691713,6.083333,0.502273,0.0,,5.0,0.0
+ultimos_6_meses,pchip,Interpolación PCHIP,herramienta,1,100.0,9.117657,0.691713,6.083333,0.502273,0.0,,6.0,0.0
+ultimos_6_meses,makima,Interpolación makima,herramienta,1,100.0,9.117657,0.691713,6.083333,0.502273,0.0,,7.0,0.0
+ultimos_6_meses,kalman,Kalman estructural (externo),externo,1,100.0,2.768771,0.210053,2.622282,0.78545,1.005633,,2.0,0.0
+ultimos_6_meses,kalman_explicativas,Kalman estructural con explicativas (externo),externo,1,100.0,1.912435,0.145087,1.462985,0.880301,1.070949,,1.0,100.0
