@@ -28,6 +28,7 @@ for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(variable, "1")             # un hilo por proceso: el reparto lo hacen los procesos
 
 import argparse  # noqa: E402
+import json  # noqa: E402
 import csv  # noqa: E402
 import functools  # noqa: E402
 import sys  # noqa: E402
@@ -369,15 +370,36 @@ def main():
         externos.sort(key=lambda fm: lentos.get(fm[1], len(LENTOS)))
         tareas = [(*b, (f,), (m,), False) for f, m in externos for b in bases]
         tareas += [(*b, ("kalman",) if "kalman" in familias else (), (), True) for b in bases]
-    print(f"{len(tareas)} tareas en {opciones.trabajos} procesos", flush=True)
-    detalle = []
+    # Cada tarea terminada se guarda en el momento en <etiqueta>_parcial.jsonl (una línea por tarea). Si el cálculo se
+    # corta (se apaga o se suspende el ordenador), al relanzar el MISMO comando se leen las ya hechas y solo se calculan
+    # las que faltan.
+    parcial = os.path.join(RESULTADOS, f"{prefijo}parcial.jsonl")
+    os.makedirs(RESULTADOS, exist_ok=True)
+    clave = lambda t: json.dumps([t[0], t[1], t[2], t[3], list(t[4]), list(t[5]), t[6]])
+    detalle, hechas_antes = [], set()
+    if os.path.exists(parcial):
+        with open(parcial, encoding="utf-8") as f:
+            for linea in f:
+                try:
+                    registro = json.loads(linea)
+                except ValueError:                           # la última línea, a medio escribir al cortarse
+                    continue
+                if registro["clave"] not in hechas_antes:
+                    hechas_antes.add(registro["clave"])
+                    detalle += registro["filas"]
+    pendientes = [t for t in tareas if clave(t) not in hechas_antes]
+    print(f"{len(tareas)} tareas en {opciones.trabajos} procesos"
+          + (f" ({len(tareas) - len(pendientes)} ya hechas, se siguen desde {parcial})" if hechas_antes else ""), flush=True)
     inicio = time.time()
-    with ProcessPoolExecutor(max_workers=opciones.trabajos) as procesos:
-        futuros = [procesos.submit(tarea, *t) for t in tareas]
+    with ProcessPoolExecutor(max_workers=opciones.trabajos) as procesos, open(parcial, "a", encoding="utf-8") as guardado:
+        futuros = {procesos.submit(tarea, *t): t for t in pendientes}
         for hechas, futuro in enumerate(as_completed(futuros), 1):
-            detalle += futuro.result()
-            if hechas % max(1, len(tareas) // 20) == 0 or hechas == len(tareas):
-                print(f"   {hechas:5d} / {len(tareas)}  ({time.time() - inicio:5.0f} s)", flush=True)
+            filas = futuro.result()
+            detalle += filas
+            guardado.write(json.dumps({"clave": clave(futuros[futuro]), "filas": filas}) + "\n")
+            guardado.flush()
+            if hechas % max(1, len(pendientes) // 20) == 0 or hechas == len(pendientes):
+                print(f"   {hechas:5d} / {len(pendientes)}  ({time.time() - inicio:5.0f} s)", flush=True)
     orden_escenarios = list(ESCENARIOS)
     detalle.sort(key=lambda f: (f["pais"], f["explicada"], orden_escenarios.index(f["escenario"]), f["repeticion"]))
 

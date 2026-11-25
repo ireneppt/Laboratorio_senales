@@ -14,3 +14,4 @@ resultados/*salida.txt
 comprobacion/*.csv
 comprobacion/*_aleatorios.pdf
 comprobacion/*_kalman.pdf
+resultados/*parcial.jsonl
