@@ -131,12 +131,12 @@ GRUPOS = {"puntos sueltos": ["puntos_al_azar", "puntos_mar", "puntos_mnar_bajos"
 # ---------------------------------------------------------------- métodos
 
 def pedidos_de_la_herramienta(semilla):
-    """Todos los métodos de la herramienta, con sus parámetros por defecto. La media estacional necesita el periodo; los
-    aleatorios cambian de semilla en cada repetición."""
+    """Todos los métodos de la herramienta, con sus parámetros por defecto. La media estacional y Kalman reciben el
+    periodo de la serie (como en la pantalla); los aleatorios cambian de semilla en cada repetición."""
     pedidos = []
     for metodo in METODOS:
         parametros = {}
-        if metodo == "media_estacional":
+        if metodo in ("media_estacional", "kalman", "kalman_explicativas"):
             parametros = {"periodo": PERIODO}
         elif metodo in ("regresion_estocastica", "imputacion_multiple"):
             parametros = {"semilla": semilla}
