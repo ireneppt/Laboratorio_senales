@@ -1,0 +1,131 @@
+escenario,metodo,nombre,origen,casos,completo_%,rmse,rmse_est,mae,d_r,razon_var,cobertura_95,posicion_media,gana_%
+puntos_al_azar,pp_GPT4TS,PyPOTS: GPT4TS,externo,6,100.0,7.990043,0.697921,4.823822,0.689256,0.56404,,15.0,0.0
+puntos_al_azar,pp_TimesNet,PyPOTS: TimesNet,externo,6,100.0,9.292711,0.818987,6.711921,0.571348,0.026203,,40.333333,0.0
+puntos_al_azar,pp_FreTS,PyPOTS: FreTS,externo,6,100.0,4.797997,0.419424,3.471802,0.780375,0.904644,,5.5,0.0
+puntos_al_azar,pp_HELIX,PyPOTS: HELIX,externo,6,100.0,8.723409,0.764469,5.534355,0.643846,0.521903,,29.5,0.0
+puntos_al_azar,pp_LIFTS,PyPOTS: LIFTS,externo,6,100.0,8.046557,0.701846,6.027253,0.617911,0.723199,,18.833333,0.0
+puntos_al_azar,pp_TSICL,PyPOTS: TSICL,externo,6,100.0,8.241411,0.728452,5.320355,0.655639,0.428253,,18.333333,0.0
+puntos_al_azar,pp_CSDI,PyPOTS: CSDI,externo,6,100.0,46.691659,4.269814,31.825565,-0.210415,39.848909,,66.333333,0.0
+puntos_al_azar,pp_PatchTST,PyPOTS: PatchTST,externo,6,100.0,7.453005,0.634957,4.763534,0.702854,0.752734,,17.5,0.0
+puntos_al_azar,pp_TKAN,PyPOTS: TKAN,externo,6,100.0,9.306555,0.811753,5.61762,0.637355,0.535592,,40.333333,0.0
+puntos_al_azar,pp_StemGNN,PyPOTS: StemGNN,externo,6,100.0,8.304245,0.733155,5.332668,0.654348,0.583126,,20.666667,0.0
+puntos_al_azar,pp_USGAN,PyPOTS: USGAN,externo,6,100.0,8.4939,0.743074,5.529267,0.646249,0.395916,,22.333333,0.0
+puntos_al_azar,pp_ImputeFormer,PyPOTS: ImputeFormer,externo,6,100.0,8.806246,0.773437,5.811166,0.62714,0.546132,,32.666667,0.0
+puntos_al_azar,pp_Crossformer,PyPOTS: Crossformer,externo,6,100.0,8.686154,0.758382,5.597303,0.640614,0.618302,,28.5,0.0
+puntos_al_azar,pp_Autoformer,PyPOTS: Autoformer,externo,6,100.0,8.753281,0.776066,6.157274,0.602597,0.264288,,29.0,0.0
+puntos_al_azar,pp_BRITS,PyPOTS: BRITS,externo,6,100.0,8.445099,0.738353,5.294434,0.66192,0.357004,,21.666667,0.0
+puntos_al_azar,pp_CSAI,PyPOTS: CSAI,externo,6,100.0,8.314737,0.726734,4.88445,0.687969,0.519558,,18.166667,0.0
+puntos_al_azar,pp_DLinear,PyPOTS: DLinear,externo,6,100.0,7.388304,0.637001,4.91116,0.690263,0.841376,,11.333333,0.0
+puntos_al_azar,pp_ETSformer,PyPOTS: ETSformer,externo,6,100.0,7.321596,0.637558,5.068493,0.67802,0.567349,,13.0,0.0
+puntos_al_azar,pp_FEDformer,PyPOTS: FEDformer,externo,6,100.0,6.114655,0.53506,4.834323,0.692729,0.711507,,11.833333,0.0
+puntos_al_azar,pp_FITS,PyPOTS: FITS,externo,6,100.0,9.360131,0.818235,6.625701,0.581069,0.054025,,41.5,0.0
+puntos_al_azar,pp_FiLM,PyPOTS: FiLM,externo,6,100.0,8.948617,0.781641,5.898818,0.622962,0.738696,,31.666667,0.0
+puntos_al_azar,pp_GPVAE,PyPOTS: GPVAE,externo,6,100.0,9.626758,0.837256,6.635339,0.582725,0.113296,,43.5,0.0
+puntos_al_azar,pp_GRUD,PyPOTS: GRUD,externo,6,100.0,8.542665,0.747188,5.140422,0.671161,0.506999,,23.666667,0.0
+puntos_al_azar,pp_Informer,PyPOTS: Informer,externo,6,100.0,8.847238,0.776004,5.422036,0.650251,0.440928,,32.166667,0.0
+puntos_al_azar,pp_LOCF,PyPOTS: LOCF,externo,6,100.0,11.645315,1.014892,8.488278,0.461794,1.061501,,59.666667,0.0
+puntos_al_azar,pp_Lerp,PyPOTS: Lerp,externo,6,100.0,10.372248,0.902582,7.199637,0.544203,0.690775,,53.166667,0.0
+puntos_al_azar,pp_MICN,PyPOTS: MICN,externo,6,100.0,6.995117,0.611807,5.10148,0.676695,0.233403,,12.333333,0.0
+puntos_al_azar,pp_MRNN,PyPOTS: MRNN,externo,6,100.0,10.325072,0.899017,8.202499,0.480149,0.001035,,51.333333,0.0
+puntos_al_azar,pp_Mean,PyPOTS: Mean,externo,6,100.0,10.872396,0.951519,7.936124,0.496056,0.0,,57.833333,0.0
+puntos_al_azar,pp_Median,PyPOTS: Median,externo,6,100.0,11.607803,1.017637,8.489583,0.46126,0.0,,61.333333,0.0
+puntos_al_azar,pp_ModernTCN,PyPOTS: ModernTCN,externo,6,100.0,9.333046,0.819352,6.936086,0.559068,0.014798,,38.5,0.0
+puntos_al_azar,pp_NonstationaryTransformer,PyPOTS: NonstationaryTransformer,externo,6,100.0,9.055159,0.79673,5.422161,0.649159,0.336647,,37.5,0.0
+puntos_al_azar,pp_Pyraformer,PyPOTS: Pyraformer,externo,6,100.0,8.902008,0.776649,5.535481,0.644309,0.425546,,32.833333,0.0
+puntos_al_azar,pp_Reformer,PyPOTS: Reformer,externo,6,100.0,9.043316,0.791884,5.376541,0.653187,0.464644,,37.5,0.0
+puntos_al_azar,pp_RevIN_SCINet,PyPOTS: RevIN_SCINet,externo,6,100.0,8.479743,0.741204,5.202361,0.666166,0.523286,,23.0,0.0
+puntos_al_azar,pp_SAITS,PyPOTS: SAITS,externo,6,100.0,9.318284,0.811528,5.83836,0.626863,0.486201,,40.5,0.0
+puntos_al_azar,pp_SCINet,PyPOTS: SCINet,externo,6,100.0,8.710003,0.762472,5.589818,0.641088,0.5805,,29.166667,0.0
+puntos_al_azar,pp_SegRNN,PyPOTS: SegRNN,externo,6,100.0,8.563084,0.750432,5.663839,0.639973,0.358531,,26.333333,0.0
+puntos_al_azar,pp_TCN,PyPOTS: TCN,externo,6,100.0,7.670812,0.677527,4.927454,0.684386,0.572547,,16.5,0.0
+puntos_al_azar,pp_TEFN,PyPOTS: TEFN,externo,6,100.0,8.057172,0.711393,6.30592,0.596382,0.488757,,17.666667,0.0
+puntos_al_azar,pp_TOTEM,PyPOTS: TOTEM,externo,6,100.0,10.152172,0.885839,7.817264,0.504872,7e-06,,49.0,0.0
+puntos_al_azar,pp_TRMF,PyPOTS: TRMF,externo,6,100.0,10.482303,0.916781,7.832827,0.503493,5.9e-05,,54.333333,0.0
+puntos_al_azar,pp_TSLANet,PyPOTS: TSLANet,externo,6,100.0,10.393846,0.908355,7.697987,0.511822,0.00276,,53.166667,0.0
+puntos_al_azar,pp_TiDE,PyPOTS: TiDE,externo,6,100.0,8.96389,0.778512,6.294021,0.601622,0.402628,,31.166667,0.0
+puntos_al_azar,pp_TimeMixer,PyPOTS: TimeMixer,externo,6,100.0,8.694083,0.764869,5.783074,0.628743,0.685855,,28.333333,0.0
+puntos_al_azar,pp_Transformer,PyPOTS: Transformer,externo,6,100.0,8.850866,0.774416,5.543219,0.643829,0.48203,,32.833333,0.0
+puntos_al_azar,media,Media,herramienta,6,100.0,10.476574,0.916393,7.83529,0.503277,0.0,,54.166667,0.0
+puntos_al_azar,mediana,Mediana,herramienta,6,100.0,11.087711,0.97182,8.140972,0.483362,0.0,,57.666667,0.0
+puntos_al_azar,regresion,Regresión,herramienta,6,100.0,8.590487,0.752306,5.530992,0.644984,0.450558,0.909722,25.666667,0.0
+puntos_al_azar,regresion_estocastica,Regresión estocástica,herramienta,6,100.0,9.715627,0.848075,7.312778,0.533696,1.033201,,46.5,0.0
+puntos_al_azar,em,EM (esperanza-maximización),herramienta,6,100.0,8.567462,0.749358,5.554694,0.643344,0.429249,0.916667,27.0,0.0
+puntos_al_azar,imputacion_multiple,Imputación múltiple (MCMC),herramienta,6,100.0,9.732304,0.850897,6.910442,0.559706,0.572162,,46.5,0.0
+puntos_al_azar,ultimo_valor,Último valor conocido,herramienta,6,100.0,11.763476,1.025353,8.5625,0.457034,1.108117,,61.333333,0.0
+puntos_al_azar,siguiente_valor,Siguiente valor conocido,herramienta,6,100.0,12.720586,1.122659,8.924306,0.429622,1.007891,,64.666667,0.0
+puntos_al_azar,media_movil,Media móvil centrada,herramienta,6,100.0,9.593494,0.841847,6.350576,0.592728,0.613226,,47.166667,0.0
+puntos_al_azar,media_movil_atras,Media móvil (solo anteriores),herramienta,6,100.0,9.019796,0.792418,6.646524,0.573689,0.693144,,37.166667,0.0
+puntos_al_azar,media_movil_pond,Media móvil ponderada centrada,herramienta,6,100.0,9.672911,0.846492,6.315262,0.596665,0.605307,,47.166667,0.0
+puntos_al_azar,media_movil_pond_atras,Media móvil ponderada (solo anteriores),herramienta,6,100.0,9.627112,0.843536,7.077017,0.548207,0.770112,,46.0,0.0
+puntos_al_azar,media_estacional,Media estacional,herramienta,6,100.0,4.697635,0.425142,3.752109,0.754448,0.822032,,6.333333,0.0
+puntos_al_azar,interpolacion,Interpolación lineal,herramienta,6,100.0,10.373158,0.902539,7.197569,0.544267,0.690012,,52.833333,0.0
+puntos_al_azar,polinomica,Interpolación polinómica (spline cúbica),herramienta,6,100.0,11.87346,1.022089,9.156841,0.42919,0.941588,,60.833333,0.0
+puntos_al_azar,pchip,Interpolación PCHIP,herramienta,6,100.0,10.569962,0.918539,7.532188,0.523637,0.729227,,54.5,0.0
+puntos_al_azar,makima,Interpolación makima,herramienta,6,100.0,10.603055,0.921302,7.593015,0.520134,0.740264,,55.166667,0.0
+puntos_al_azar,kalman,Kalman (modelo estructural),herramienta,12,100.0,2.272823,0.20525,1.757419,0.883844,1.044664,0.979166,2.833333,16.666667
+puntos_al_azar,kalman_explicativas,Kalman con explicativas,herramienta,12,100.0,2.133125,0.192458,1.630148,0.892237,1.03733,0.951389,2.166667,33.333333
+bloque_6,pp_GPT4TS,PyPOTS: GPT4TS,externo,6,100.0,10.618986,0.954379,8.454281,0.534327,0.040095,,13.833333,0.0
+bloque_6,pp_TimesNet,PyPOTS: TimesNet,externo,6,100.0,13.442751,1.213523,11.726962,0.343403,0.007299,,46.0,0.0
+bloque_6,pp_FreTS,PyPOTS: FreTS,externo,6,100.0,6.900822,0.637564,5.815639,0.678172,0.310181,,5.5,0.0
+bloque_6,pp_HELIX,PyPOTS: HELIX,externo,6,100.0,12.25021,1.115268,9.944031,0.446521,0.002433,,37.333333,0.0
+bloque_6,pp_LIFTS,PyPOTS: LIFTS,externo,6,100.0,10.367071,0.938045,9.112189,0.494132,0.153675,,17.833333,0.0
+bloque_6,pp_TSICL,PyPOTS: TSICL,externo,6,100.0,12.216766,1.113215,10.048168,0.441717,0.000186,,36.5,0.0
+bloque_6,pp_CSDI,PyPOTS: CSDI,externo,6,100.0,28.258763,2.805973,25.735833,0.097569,0.207277,,59.166667,0.0
+bloque_6,pp_PatchTST,PyPOTS: PatchTST,externo,6,100.0,9.584327,0.847586,7.686142,0.569531,0.088252,,11.333333,0.0
+bloque_6,pp_TKAN,PyPOTS: TKAN,externo,6,100.0,11.924657,1.074084,9.536846,0.474755,0.030934,,28.333333,0.0
+bloque_6,pp_StemGNN,PyPOTS: StemGNN,externo,6,100.0,12.38547,1.129235,10.381623,0.421392,0.000398,,40.0,0.0
+bloque_6,pp_USGAN,PyPOTS: USGAN,externo,6,100.0,12.217927,1.105861,9.937372,0.446812,0.005477,,34.833333,0.0
+bloque_6,pp_ImputeFormer,PyPOTS: ImputeFormer,externo,6,100.0,11.978958,1.09103,9.768801,0.458148,0.002251,,31.666667,0.0
+bloque_6,pp_Crossformer,PyPOTS: Crossformer,externo,6,100.0,11.915236,1.075993,9.252889,0.485076,0.010282,,30.666667,0.0
+bloque_6,pp_Autoformer,PyPOTS: Autoformer,externo,6,100.0,12.82808,1.168883,11.027994,0.379048,0.098942,,45.0,0.0
+bloque_6,pp_BRITS,PyPOTS: BRITS,externo,6,100.0,12.212968,1.105808,9.87582,0.450129,0.006273,,35.666667,0.0
+bloque_6,pp_CSAI,PyPOTS: CSAI,externo,6,100.0,11.903003,1.07482,9.972977,0.445068,0.022291,,29.166667,0.0
+bloque_6,pp_DLinear,PyPOTS: DLinear,externo,6,100.0,9.164719,0.828514,7.591732,0.575122,0.10459,,8.833333,0.0
+bloque_6,pp_ETSformer,PyPOTS: ETSformer,externo,6,100.0,10.660694,0.954225,8.81454,0.505671,0.064249,,13.333333,0.0
+bloque_6,pp_FEDformer,PyPOTS: FEDformer,externo,6,100.0,8.163585,0.733079,6.986631,0.610029,0.801653,,13.5,16.666667
+bloque_6,pp_FITS,PyPOTS: FITS,externo,6,100.0,13.425895,1.207572,11.489641,0.359218,0.001751,,46.333333,0.0
+bloque_6,pp_FiLM,PyPOTS: FiLM,externo,6,100.0,12.220762,1.10455,9.944816,0.448444,0.005797,,34.333333,0.0
+bloque_6,pp_GPVAE,PyPOTS: GPVAE,externo,6,100.0,13.019402,1.17598,10.762934,0.402315,0.00429,,42.333333,0.0
+bloque_6,pp_GRUD,PyPOTS: GRUD,externo,6,100.0,11.96882,1.070431,9.903407,0.447708,0.020048,,34.333333,0.0
+bloque_6,pp_Informer,PyPOTS: Informer,externo,6,100.0,11.871894,1.076509,9.525602,0.471123,0.007079,,28.666667,0.0
+bloque_6,pp_LOCF,PyPOTS: LOCF,externo,6,100.0,13.613634,1.23265,10.566094,0.420141,7.2e-05,,37.833333,0.0
+bloque_6,pp_Lerp,PyPOTS: Lerp,externo,6,100.0,13.720407,1.262165,10.633537,0.410618,0.044449,,46.833333,0.0
+bloque_6,pp_MICN,PyPOTS: MICN,externo,6,100.0,10.633509,0.962342,9.344638,0.479887,0.277191,,13.666667,0.0
+bloque_6,pp_Mean,PyPOTS: Mean,externo,6,100.0,14.080184,1.276062,12.053077,0.328247,0.0,,50.166667,0.0
+bloque_6,pp_Median,PyPOTS: Median,externo,6,100.0,14.460579,1.312053,12.236111,0.323365,0.0,,46.0,0.0
+bloque_6,pp_MRNN,PyPOTS: MRNN,externo,6,100.0,14.557655,1.310182,12.525342,0.290762,0.000249,,53.333333,0.0
+bloque_6,pp_ModernTCN,PyPOTS: ModernTCN,externo,6,100.0,13.293835,1.200212,11.543869,0.354376,0.007023,,43.666667,0.0
+bloque_6,pp_NonstationaryTransformer,PyPOTS: NonstationaryTransformer,externo,6,100.0,11.985919,1.083157,9.606911,0.464597,0.012833,,30.0,0.0
+bloque_6,pp_Pyraformer,PyPOTS: Pyraformer,externo,6,100.0,11.586057,1.04838,9.273867,0.484867,0.009882,,22.5,0.0
+bloque_6,pp_Reformer,PyPOTS: Reformer,externo,6,100.0,11.962829,1.080629,9.413661,0.477321,0.012292,,28.0,0.0
+bloque_6,pp_RevIN_SCINet,PyPOTS: RevIN_SCINet,externo,6,100.0,11.631745,1.051233,9.124364,0.493883,0.006911,,23.5,0.0
+bloque_6,pp_SAITS,PyPOTS: SAITS,externo,6,100.0,11.780989,1.065814,9.063377,0.497965,0.016853,,26.0,0.0
+bloque_6,pp_SCINet,PyPOTS: SCINet,externo,6,100.0,12.218688,1.115218,9.813424,0.45546,0.001208,,34.833333,0.0
+bloque_6,pp_SegRNN,PyPOTS: SegRNN,externo,6,100.0,12.214642,1.109412,9.872365,0.45134,0.000289,,35.0,0.0
+bloque_6,pp_TCN,PyPOTS: TCN,externo,6,100.0,10.475394,0.946513,9.256824,0.484968,0.105116,,24.5,0.0
+bloque_6,pp_TEFN,PyPOTS: TEFN,externo,6,100.0,13.138433,1.196317,11.549714,0.356187,0.000141,,48.0,0.0
+bloque_6,pp_TOTEM,PyPOTS: TOTEM,externo,6,100.0,14.318908,1.290477,12.340069,0.304536,1e-06,,53.5,0.0
+bloque_6,pp_TRMF,PyPOTS: TRMF,externo,6,100.0,14.234565,1.284463,12.307823,0.311469,6.1e-05,,53.666667,0.0
+bloque_6,pp_TSLANet,PyPOTS: TSLANet,externo,6,100.0,14.204257,1.282501,12.283688,0.313339,0.000752,,53.0,0.0
+bloque_6,pp_TiDE,PyPOTS: TiDE,externo,6,100.0,11.564572,1.047173,9.174411,0.494923,0.015113,,25.166667,0.0
+bloque_6,pp_TimeMixer,PyPOTS: TimeMixer,externo,6,100.0,12.468013,1.138684,10.404284,0.423916,0.001057,,38.5,0.0
+bloque_6,pp_Transformer,PyPOTS: Transformer,externo,6,100.0,11.811579,1.0691,9.266039,0.48604,0.011897,,26.333333,0.0
+bloque_6,media,Media,herramienta,6,100.0,14.231798,1.284391,12.310122,0.31138,0.0,,53.5,0.0
+bloque_6,mediana,Mediana,herramienta,6,100.0,14.480258,1.307967,12.413889,0.310968,0.0,,50.0,0.0
+bloque_6,regresion,Regresión,herramienta,6,100.0,13.087986,1.174421,10.86435,0.395343,0.014542,0.75,43.0,0.0
+bloque_6,regresion_estocastica,Regresión estocástica,herramienta,6,100.0,13.76687,1.233905,11.565194,0.356755,0.095348,,49.0,0.0
+bloque_6,em,EM (esperanza-maximización),herramienta,6,100.0,13.095331,1.174981,10.900425,0.393264,0.014497,0.75,44.166667,0.0
+bloque_6,imputacion_multiple,Imputación múltiple (MCMC),herramienta,6,100.0,13.631357,1.218948,10.731189,0.406661,0.101548,,44.166667,0.0
+bloque_6,ultimo_valor,Último valor conocido,herramienta,6,100.0,13.749153,1.248103,10.630556,0.417078,0.0,,38.166667,0.0
+bloque_6,siguiente_valor,Siguiente valor conocido,herramienta,6,100.0,13.925235,1.306437,12.047222,0.329902,0.0,,47.833333,0.0
+bloque_6,media_movil,Media móvil centrada,herramienta,6,100.0,12.787881,1.177913,10.628706,0.409084,0.0,,43.333333,0.0
+bloque_6,media_movil_atras,Media móvil (solo anteriores),herramienta,6,100.0,12.313411,1.128802,9.602778,0.468625,0.0,,31.166667,0.0
+bloque_6,media_movil_pond,Media móvil ponderada centrada,herramienta,6,100.0,13.332198,1.219665,10.978258,0.388503,0.017526,,51.5,0.0
+bloque_6,media_movil_pond_atras,Media móvil ponderada (solo anteriores),herramienta,6,100.0,12.606785,1.153108,9.695561,0.464044,0.001425,,35.5,0.0
+bloque_6,media_estacional,Media estacional,herramienta,6,100.0,5.308026,0.509064,4.388858,0.760183,0.766363,,3.666667,33.333333
+bloque_6,interpolacion,Interpolación lineal,herramienta,6,100.0,13.752963,1.265151,10.685711,0.407564,0.046807,,47.833333,0.0
+bloque_6,polinomica,Interpolación polinómica (spline cúbica),herramienta,6,100.0,16.53105,1.476611,12.920147,0.282132,0.469138,,55.333333,0.0
+bloque_6,pchip,Interpolación PCHIP,herramienta,6,100.0,13.789108,1.267785,10.454986,0.423473,0.066985,,43.833333,0.0
+bloque_6,makima,Interpolación makima,herramienta,6,100.0,13.98951,1.279465,10.214478,0.437829,0.111598,,42.166667,0.0
+bloque_6,kalman,Kalman (modelo estructural),herramienta,12,100.0,5.372567,0.522372,4.267881,0.76661,0.605449,0.638889,4.666667,8.333333
+bloque_6,kalman_explicativas,Kalman con explicativas,herramienta,12,100.0,5.309607,0.519883,4.455699,0.756626,0.65362,0.555555,3.0,16.666667
