@@ -1,31 +1,44 @@
-// Imputación, pestaña 2: variable dummy.
-// ----- Pestaña 2: Variable dummy -----
-// Una dummy (serie de 0 y 1 de la pestaña «Dummy» de la fase Series) marca, por ejemplo, desde cuándo cambia la serie
-// (como la COVID). Se usa de una de dos formas (el cálculo está en Python: senales/imputacion/ejecutar.py):
-//   - "explicativa": los modelos (regresión, EM, imputación múltiple) la añaden a sus explicativas y estiman el cambio
-//     de nivel cuando vale 1; los métodos sin explicativas no la usan;
-//   - "separar": todos los métodos imputan cada grupo por separado, solo con sus propios datos.
-// Aquí se elige la dummy y el modo, se comprueba que vale (longitud, valores que le faltan, que tenga los dos grupos), se
-// cuenta qué hay en cada grupo y se mira si la explicada cambia entre grupos (diferencia de medias) y si sus datos
-// faltantes caen más en un grupo que en otro (chi-cuadrado). En el proyecto se guardan la dummy y el modo.
+// Imputación, pestaña 2: variables dummy.
+// ----- Pestaña 2: Variables dummy -----
+// Una dummy (pestaña «Dummy» de la fase Series) dice a qué categoría pertenece cada punto: antes/después de la COVID
+// (0 y 1), el país en una serie con varios países seguidos, el trimestre… Se pueden elegir varias, y cada una se usa de
+// una de dos formas (el cálculo está en Python: senales/imputacion/ejecutar.py):
+//   - "nivel" (nivel propio): los modelos (regresión, EM, imputación múltiple) la añaden a sus explicativas, una
+//     columna por categoría: cada categoría tiene su nivel y la relación con las demás explicativas se estima con todos
+//     los datos juntos; los métodos sin explicativas no la usan;
+//   - "separar": todos los métodos imputan cada categoría por separado, solo con sus propios datos (con varias en
+//     «separar», cada combinación de categorías es un grupo).
+// Para cada dummy elegida se comprueba que vale (longitud, puntos sin categoría, categorías sin datos), se cuenta qué
+// hay en cada categoría y se mira si la explicada cambia entre categorías (Welch con dos, ANOVA con más) y si sus datos
+// faltantes caen más en unas que en otras (chi-cuadrado). En el proyecto se guardan las dummy elegidas y sus modos.
 const dum = { ui: {} };
-const MIN_POR_GRUPO = 5;   // por debajo, un grupo tiene muy pocos datos conocidos para imputar con ellos
+const MIN_POR_GRUPO = 5;   // por debajo, una categoría tiene muy pocos datos conocidos para imputar con ellos
+const MODOS_DUMMY = ["nivel", "separar"];
 
-const dummyElegida = () => {
-  const id = imputacion.dummy && imputacion.dummy.serieId;
-  return id === null || id === undefined ? null : series.find((x) => x.id === id && esDummy(x)) || null;
-};
-
-const MODOS_DUMMY = ["explicativa", "separar"];
-const modoDummy = () => (imputacion.dummy && MODOS_DUMMY.includes(imputacion.dummy.modo) ? imputacion.dummy.modo : "explicativa");
-
-// Los grupos que se mandan al imputar: la dummy a la longitud de la explicada (sin valor = sin grupo).
-// undefined si no hay dummy: así no viaja en la petición.
-function gruposDeDummy(n) {
-  const d = dummyElegida();
-  if (!d) return undefined;
-  return Array.from({ length: n }, (_, i) => (i < d.manual.y.length ? d.manual.y[i] : null));
+// Las dummy elegidas: [{ serieId, modo }]. Un proyecto anterior guardaba una sola (imputacion.dummy, con los modos
+// "explicativa" o "separar"): se pasa a la lista.
+function eleccionDummies() {
+  if (!Array.isArray(imputacion.dummies)) {
+    const vieja = imputacion.dummy;
+    imputacion.dummies = vieja && vieja.serieId != null ? [{ serieId: vieja.serieId, modo: vieja.modo === "separar" ? "separar" : "nivel" }] : [];
+  }
+  delete imputacion.dummy;
+  return imputacion.dummies;
 }
+// Las elegidas que siguen existiendo, con su serie: [{ serie, modo }]
+const dummiesElegidas = () => eleccionDummies().map((d) => ({ serie: series.find((x) => x.id === d.serieId && esDummy(x)), modo: MODOS_DUMMY.includes(d.modo) ? d.modo : "nivel" })).filter((d) => d.serie);
+const nivelesDe = (s) => s.niveles || NIVELES_BINARIOS;
+
+// Lo que se manda al imputar: cada dummy a la longitud de la explicada (sin valor = sin categoría), con su modo y los
+// nombres de sus categorías. undefined si no hay ninguna: así no viaja en la petición.
+function categoricasParaPeticion(n) {
+  const elegidas = dummiesElegidas();
+  if (!elegidas.length) return undefined;
+  return elegidas.map(({ serie, modo }) => ({ valores: Array.from({ length: n }, (_, i) => (i < serie.manual.y.length ? serie.manual.y[i] : null)), modo, niveles: nivelesDe(serie) }));
+}
+// En palabras, para los avisos y el resumen del procedimiento
+const textoModoDummy = (modo) => (modo === "separar" ? "separando por categorías" : "con nivel propio en los modelos");
+const describirDummies = () => dummiesElegidas().map(({ serie, modo }) => `${nombreDe(serie)} (${nivelesDe(serie).length} categorías, ${textoModoDummy(modo)})`).join("; ");
 
 // Tramos seguidos donde se cumple algo, como "3-5, 10"
 function tramosDonde(lista, cumple) {
@@ -41,7 +54,7 @@ function tramosDonde(lista, cumple) {
 }
 const textoTramos = (tramos, max = 6) => tramos.slice(0, max).map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(", ") + (tramos.length > max ? "…" : "");
 
-// ----- Estadística: t de Student (para el intervalo de Welch) y chi-cuadrado con 1 grado de libertad -----
+// ----- Estadística: t de Student (intervalo de Welch), F (ANOVA) y chi-cuadrado -----
 function lnGamma(x) {   // Lanczos
   const g = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
   let y = x, tmp = x + 5.5, ser = 1.000000000190015;
@@ -98,38 +111,74 @@ function welch(unos, ceros) {
   return { diferencia, inferior: diferencia - t * se, superior: diferencia + t * se, gl };
 }
 
-// Chi-cuadrado de una tabla 2 x 2 (sin corrección de Yates): [[a, b], [c, d]]
-function chiCuadrado2x2(a, b, c, d) {
-  const n = a + b + c + d, filas = [a + b, c + d], columnas = [a + c, b + d];
-  if (filas.includes(0) || columnas.includes(0)) return null;
-  const chi = n * (a * d - b * c) ** 2 / (filas[0] * filas[1] * columnas[0] * columnas[1]);
-  const esperadoMinimo = Math.min(...filas.flatMap((f) => columnas.map((col) => f * col / n)));
-  return { chi, p: erfc(Math.sqrt(chi / 2)), esperadoMinimo };
+// Cola superior de la chi-cuadrado (gamma incompleta regularizada Q(a, x), Numerical Recipes)
+function gammaQ(a, x) {
+  if (x <= 0) return 1;
+  if (x < a + 1) {   // serie de P
+    let suma = 1 / a, termino = 1 / a;
+    for (let n = 1; n < 500; n++) { termino *= x / (a + n); suma += termino; if (Math.abs(termino) < Math.abs(suma) * 1e-14) break; }
+    return 1 - suma * Math.exp(-x + a * Math.log(x) - lnGamma(a));
+  }
+  let b = x + 1 - a, c = 1e30, d = 1 / b, h = d;   // fracción continua de Q
+  for (let i = 1; i < 500; i++) {
+    const an = -i * (i - a);
+    b += 2;
+    d = an * d + b; if (Math.abs(d) < 1e-30) d = 1e-30;
+    c = b + an / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+    d = 1 / d;
+    const del = d * c;
+    h *= del;
+    if (Math.abs(del - 1) < 1e-14) break;
+  }
+  return Math.exp(-x + a * Math.log(x) - lnGamma(a)) * h;
 }
 
-// ----- Lo que se calcula con la dummy y la explicada -----
+// ANOVA de un factor: ¿cambia la media entre categorías? (con 3 o más; con 2, Welch)
+function anova(grupos) {
+  const validos = grupos.filter((g) => g.length >= 2);
+  const k = validos.length, N = validos.reduce((s, g) => s + g.length, 0);
+  if (k < 2 || N - k < 1) return null;
+  const total = mediaDe(validos.flat());
+  const entre = validos.reduce((s, g) => s + g.length * (mediaDe(g) - total) ** 2, 0);
+  const dentro = validos.reduce((s, g) => { const m = mediaDe(g); return s + g.reduce((a, v) => a + (v - m) ** 2, 0); }, 0);
+  if (dentro === 0) return { F: Infinity, p: 0, gl1: k - 1, gl2: N - k };
+  const F = (entre / (k - 1)) / (dentro / (N - k));
+  return { F, p: betaIncompleta((N - k) / 2, (k - 1) / 2, (N - k) / ((N - k) + (k - 1) * F)), gl1: k - 1, gl2: N - k };
+}
+
+// Chi-cuadrado de «falta o no» × categoría (k × 2, sin corrección)
+function chiCuadradoCategorias(faltan, conDato) {
+  const k = faltan.length, totalFaltan = faltan.reduce((a, b) => a + b, 0), totalCon = conDato.reduce((a, b) => a + b, 0), n = totalFaltan + totalCon;
+  const filas = faltan.map((f, i) => f + conDato[i]);
+  if (!totalFaltan || !totalCon || filas.some((f) => f === 0) || k < 2) return null;
+  let chi = 0, esperadoMinimo = Infinity;
+  for (let i = 0; i < k; i++) for (const [obs, col] of [[faltan[i], totalFaltan], [conDato[i], totalCon]]) {
+    const esperado = filas[i] * col / n;
+    esperadoMinimo = Math.min(esperadoMinimo, esperado);
+    chi += (obs - esperado) ** 2 / esperado;
+  }
+  return { chi, gl: k - 1, p: gammaQ((k - 1) / 2, chi / 2), esperadoMinimo };
+}
+
+// ----- Lo que se calcula con una dummy y la explicada -----
 function analizarDummy(d, obj) {
-  const n = obj.n, yd = d.manual.y;
-  const grupo = Array.from({ length: n }, (_, i) => (i < yd.length ? yd[i] : null));
-  const sinValor = tramosDonde(grupo, (v) => v === null);
-  const grupos = [1, 0].map((g) => {
-    const filas = grupo.map((v, i) => (v === g ? i : -1)).filter((i) => i >= 0);
+  const n = obj.n, yd = d.manual.y, niveles = nivelesDe(d);
+  const codigo = Array.from({ length: n }, (_, i) => (i < yd.length ? yd[i] : null));
+  const categorias = niveles.map((nombre, g) => {
+    const filas = codigo.map((v, i) => (v === g ? i : -1)).filter((i) => i >= 0);
     const conocidos = filas.filter((i) => !obj.objetivo[i]).map((i) => obj.y[i]);
-    const quitados = filas.filter((i) => obj.quitado[i] && obj.y[i] !== null).length;
-    const faltaban = filas.filter((i) => obj.y[i] === null).length;
-    return { g, puntos: filas.length, conocidos, quitados, faltaban, aImputar: filas.filter((i) => obj.objetivo[i]).length };
+    return { g, nombre, puntos: filas.length, conocidos, quitados: filas.filter((i) => obj.quitado[i] && obj.y[i] !== null).length,
+      faltaban: filas.filter((i) => obj.y[i] === null).length, aImputar: filas.filter((i) => obj.objetivo[i]).length };
   });
-  // los que de verdad faltan (no los quitados para probar), por grupo
-  const [g1, g0] = grupos;
-  const faltan = { 1: g1.faltaban, 0: g0.faltaban };
-  const conDato = { 1: g1.puntos - g1.faltaban, 0: g0.puntos - g0.faltaban };
-  const enConocidos = new Set(grupo.filter((v, i) => v !== null && !obj.objetivo[i]));   // valores de la dummy donde se conoce la explicada
+  const presentes = categorias.filter((c) => c.puntos > 0);
   return {
-    n, nd: yd.length, sinValor, grupos, enConocidos,
-    sinGrupoAImputar: grupo.filter((v, i) => v === null && obj.objetivo[i]).length,
-    welch: welch(g1.conocidos, g0.conocidos),
-    chi: faltan[1] + faltan[0] > 0 ? chiCuadrado2x2(faltan[1], conDato[1], faltan[0], conDato[0]) : null,
-    hayFaltantes: faltan[1] + faltan[0] > 0,
+    n, nd: yd.length, categorias, presentes,
+    sinValor: tramosDonde(codigo, (v) => v === null).filter(([x]) => x < yd.length),
+    sinGrupoAImputar: codigo.filter((v, i) => v === null && obj.objetivo[i]).length,
+    welch: presentes.length === 2 ? welch(presentes[1].conocidos, presentes[0].conocidos) : null,
+    anova: presentes.length > 2 ? anova(presentes.map((c) => c.conocidos)) : null,
+    chi: chiCuadradoCategorias(presentes.map((c) => c.faltaban), presentes.map((c) => c.puntos - c.faltaban)),
+    hayFaltantes: presentes.some((c) => c.faltaban > 0),
   };
 }
 
@@ -140,77 +189,48 @@ function montarDummy() {
   raiz.innerHTML = `
     <aside class="exp-lateral caja">
       <h3 class="caja-titulo">Dummies</h3>
+      <p class="ayuda" id="dum-ayuda-lista">Marca las que quieras usar; puedes usar varias a la vez.</p>
       <ul class="exp-series dum-lista" id="dum-lista"></ul>
       <p class="ayuda" id="dum-ninguna" hidden>No hay ninguna dummy en el proyecto.</p>
       <button type="button" id="dum-crear">Crear una dummy</button>
     </aside>
     <section class="exp-principal">
       <div class="exp-aviso" id="dum-sin-explicada" hidden>
-        <span>Primero elige la variable explicada: hace falta para comprobar la dummy.</span>
+        <span>Primero elige la variable explicada: hace falta para comprobar las dummy.</span>
         <button type="button" id="dum-ir-explicada">Elegir la variable explicada</button>
       </div>
-      <div id="dum-trabajo" class="exp-columna">
-        <div class="caja">
-          <h3 class="caja-titulo">Cómo se usa</h3>
-          <div class="dum-modos" role="radiogroup" aria-label="Cómo se usa la dummy">
-            <label class="dum-modo"><input type="radio" name="dum-modo" value="explicativa">
-              <span><strong>Como explicativa (cambio de nivel)</strong>
-              <small>La regresión, el EM y la imputación múltiple la añaden a sus explicativas y estiman cuánto cambia el nivel cuando vale 1, con todos los datos. Los métodos sin explicativas no la usan.</small></span>
-            </label>
-            <label class="dum-modo"><input type="radio" name="dum-modo" value="separar">
-              <span><strong>Separar por grupos</strong>
-              <small>Todos los métodos imputan cada grupo por separado, solo con sus propios datos: los modelos se ajustan antes y después del cambio, y las interpolaciones y medias móviles no lo cruzan.</small></span>
-            </label>
-          </div>
-        </div>
-        <div class="caja">
-          <h3 class="caja-titulo">Comprobación</h3>
-          <ul class="dum-checks" id="dum-checks"></ul>
-        </div>
-        <div class="caja">
-          <h3 class="caja-titulo">Grupos</h3>
-          <div class="sel-tabla-caja"><table class="sel-tabla dum-tabla" id="dum-grupos"></table></div>
-        </div>
-        <div class="caja">
-          <h3 class="caja-titulo">¿Cambia la explicada entre grupos?</h3>
-          <div id="dum-grafica"></div>
-          <p class="dum-resultado" id="dum-welch"></p>
-        </div>
-        <div class="caja">
-          <h3 class="caja-titulo">¿Faltan más datos en un grupo?</h3>
-          <p class="dum-resultado" id="dum-chi"></p>
-        </div>
-      </div>
+      <p class="ayuda dum-vacio" id="dum-vacio" hidden>No has elegido ninguna dummy: se imputa sin ellas.</p>
+      <p class="dum-combinadas" id="dum-combinadas" hidden></p>
+      <div id="dum-trabajo" class="exp-columna"></div>
     </section>`;
   const q = (sel) => raiz.querySelector(sel);
-  dum.ui = {
-    raiz, lista: q("#dum-lista"), ninguna: q("#dum-ninguna"), crear: q("#dum-crear"), sinExplicada: q("#dum-sin-explicada"),
-    trabajo: q("#dum-trabajo"), checks: q("#dum-checks"), grupos: q("#dum-grupos"), grafica: q("#dum-grafica"), welch: q("#dum-welch"), chi: q("#dum-chi"),
-  };
+  dum.ui = { raiz, lista: q("#dum-lista"), ninguna: q("#dum-ninguna"), crear: q("#dum-crear"), sinExplicada: q("#dum-sin-explicada"), vacio: q("#dum-vacio"), combinadas: q("#dum-combinadas"), trabajo: q("#dum-trabajo"), graficas: [] };
   q("#dum-ir-explicada").addEventListener("click", () => irAPestanaImputacion("explicada"));
   dum.ui.crear.addEventListener("click", () => { irAFase("series"); elegirClase("dummy"); });
-  dum.ui.lista.addEventListener("click", (e) => {
-    const li = e.target.closest("li[data-id]");
-    if (!li) return;
-    const id = li.dataset.id === "" ? null : Number(li.dataset.id);
-    imputacion.dummy = { serieId: id, modo: modoDummy() };
+  const alternar = (id) => {
+    const lista = eleccionDummies();
+    imputacion.dummies = lista.some((d) => d.serieId === id) ? lista.filter((d) => d.serieId !== id) : [...lista, { serieId: id, modo: "nivel" }];
+    programarEstadoProyecto();
+    actualizarDummy();
+  };
+  dum.ui.lista.addEventListener("click", (e) => { const li = e.target.closest("li[data-id]"); if (li) alternar(Number(li.dataset.id)); });
+  dum.ui.lista.addEventListener("keydown", (e) => { const li = e.target.closest("li[data-id]"); if (li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); alternar(Number(li.dataset.id)); } });
+  dum.ui.trabajo.addEventListener("change", (e) => {
+    const radio = e.target.closest("input[data-modo-de]");
+    if (!radio) return;
+    const id = Number(radio.dataset.modoDe);
+    imputacion.dummies = eleccionDummies().map((d) => (d.serieId === id ? { ...d, modo: radio.value } : d));
     programarEstadoProyecto();
     actualizarDummy();
   });
-  raiz.querySelector(".dum-modos").addEventListener("change", (e) => {
-    imputacion.dummy = { serieId: imputacion.dummy ? imputacion.dummy.serieId : null, modo: e.target.value };
-    programarEstadoProyecto();
-    actualizarDummy();
-  });
-  dum.ui.lista.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.closest("li[data-id]")) { e.preventDefault(); e.target.click(); } });
-  dum.ui.checks.addEventListener("click", (e) => { if (e.target.closest("#dum-rellenar")) rellenarDummy(); });
+  dum.ui.trabajo.addEventListener("click", (e) => { const b = e.target.closest("button[data-rellenar]"); if (b) rellenarDummy(Number(b.dataset.rellenar)); });
   return raiz;
 }
 
-// Rellena los valores que le faltan a la dummy con el anterior (y los del principio, con el primero que haya).
+// Rellena los puntos sin categoría de una dummy con la anterior (y los del principio, con la primera que haya).
 // Cambia la serie en la fase Series; una dummy con reglas pasa a ser escrita (deja de seguir su regla).
-function rellenarDummy() {
-  const d = dummyElegida();
+function rellenarDummy(id) {
+  const d = series.find((x) => x.id === id && esDummy(x));
   if (!d) return;
   const y = d.manual.y;
   const primero = y.find((v) => v !== null);
@@ -230,32 +250,27 @@ async function actualizarDummy() {
   guardarActiva();
   const c = colores();
   const dummies = seriesDeClase("dummy");
-  const elegida = dummyElegida();
-  if (imputacion.dummy && imputacion.dummy.serieId !== null && !elegida) imputacion.dummy = { serieId: null, modo: modoDummy() };   // ya no existe
-  for (const radio of dum.ui.raiz.querySelectorAll('input[name="dum-modo"]')) radio.checked = radio.value === modoDummy();
-  // la lista: "Sin dummy" y cada una
+  imputacion.dummies = eleccionDummies().filter((d) => dummies.some((x) => x.id === d.serieId));   // las que ya no existen, fuera
+  const elegidas = dummiesElegidas();
+  // la lista: cada dummy, marcada si está elegida
   dum.ui.lista.replaceChildren();
-  const item = (id, nombre, detalle, color) => {
+  for (const d of dummies) {
+    const usada = elegidas.some((e) => e.serie === d);
     const li = document.createElement("li");
-    li.className = "exp-serie dum-opcion" + ((elegida ? elegida.id : null) === id ? " usada" : "");
-    li.dataset.id = id === null ? "" : id;
+    li.className = "exp-serie dum-opcion" + (usada ? " usada" : "");
+    li.dataset.id = d.id;
     li.tabIndex = 0;
-    li.setAttribute("role", "radio");
-    li.setAttribute("aria-checked", (elegida ? elegida.id : null) === id);
-    const punto = color ? crearPunto(color) : document.createElement("span");
+    li.setAttribute("role", "checkbox");
+    li.setAttribute("aria-checked", usada);
     const texto = document.createElement("div");
     const fuerte = document.createElement("strong");
-    fuerte.textContent = nombre;
+    fuerte.textContent = nombreDe(d);
     const pequeno = document.createElement("small");
-    pequeno.textContent = detalle;
+    const niv = nivelesDe(d);
+    pequeno.textContent = esBinaria(d) ? `${d.manual.y.length} puntos · 0 y 1` : `${d.manual.y.length} puntos · ${niv.length} categorías: ${niv.slice(0, 3).join(", ")}${niv.length > 3 ? "…" : ""}`;
     texto.append(fuerte, pequeno);
-    li.append(punto, texto);
+    li.append(crearPunto(d.color), texto);
     dum.ui.lista.append(li);
-  };
-  item(null, "Sin dummy", "Todos los puntos juntos");
-  for (const d of dummies) {
-    const unos = d.manual.y.filter((v) => v === 1).length;
-    item(d.id, nombreDe(d), `${d.manual.y.length} puntos · ${unos} con 1`, d.color);
   }
   dum.ui.ninguna.hidden = dummies.length > 0;
   dum.ui.crear.hidden = dummies.length > 0;
@@ -264,15 +279,16 @@ async function actualizarDummy() {
   if (explicada) await asegurarDatos(explicada);
   if (!dum.ui.lista.isConnected) return;
   const obj = objetivoDeExplicada();
-  dum.ui.sinExplicada.hidden = Boolean(obj) || !elegida;
-  dum.ui.trabajo.hidden = !obj || !elegida;
-  if (!obj || !elegida) { try { Plotly.purge(dum.ui.grafica); } catch { /* nada que borrar */ } return; }
-
-  const a = analizarDummy(elegida, obj);
-  pintarChecksDummy(elegida, a);
-  pintarGruposDummy(a);
-  pintarGraficaDummy(elegida, obj, c);
-  pintarPruebasDummy(a);
+  for (const g of dum.ui.graficas) { try { Plotly.purge(g); } catch { /* ya no está */ } }
+  dum.ui.graficas = [];
+  dum.ui.trabajo.replaceChildren();
+  dum.ui.sinExplicada.hidden = Boolean(obj) || !elegidas.length;
+  dum.ui.vacio.hidden = elegidas.length > 0;
+  const separadas = elegidas.filter((e) => e.modo === "separar");
+  dum.ui.combinadas.hidden = separadas.length < 2;
+  if (separadas.length >= 2) dum.ui.combinadas.textContent = `Separando por ${separadas.map((e) => nombreDe(e.serie)).join(" y ")} a la vez: cada combinación de sus categorías se imputa por separado.`;
+  if (!obj) return;
+  for (const e of elegidas) dum.ui.trabajo.append(cajaDummy(e, analizarDummy(e.serie, obj), obj, c));
 }
 
 const lineaCheck = (nivel, texto) => {
@@ -281,112 +297,133 @@ const lineaCheck = (nivel, texto) => {
   li.textContent = (nivel === "ok" ? "✓ " : "⚠ ") + texto;
   return li;
 };
+const cifraDum = (v, dec = 2) => v.toLocaleString("es-ES", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const textoPDummy = (p) => (p < 0.001 ? "p < 0,001" : `p = ${cifraDum(p, 3)}`);
 
-function pintarChecksDummy(d, a) {
-  const lista = dum.ui.checks;
-  lista.replaceChildren();
+// La caja de una dummy elegida: modo, comprobación, categorías, gráfica y pruebas
+function cajaDummy({ serie: d, modo }, a, obj, c) {
+  const caja = document.createElement("div");
+  caja.className = "caja dum-caja";
+  const cab = document.createElement("div");
+  cab.className = "caja-cab";
+  const titulo = document.createElement("h3");
+  titulo.className = "caja-titulo";
+  titulo.textContent = `${nombreDe(d)} · ${nivelesDe(d).length} categorías`;
+  const modos = document.createElement("div");
+  modos.className = "dum-modos-fila";
+  modos.setAttribute("role", "radiogroup");
+  for (const [valor, texto, ayuda] of [["nivel", "Nivel propio", "Los modelos (regresión, EM, imputación múltiple) la usan como explicativa: cada categoría con su nivel y la relación con las demás explicativas común a todas. Los métodos sin explicativas no la usan."],
+    ["separar", "Separar", "Todos los métodos imputan cada categoría por separado, solo con sus propios datos; las interpolaciones y medias móviles no cruzan de una a otra."]]) {
+    const l = document.createElement("label");
+    l.className = "dum-modo-op" + (modo === valor ? " activa" : "");
+    l.title = ayuda;
+    const r = document.createElement("input");
+    r.type = "radio";
+    r.name = `dum-modo-${d.id}`;
+    r.value = valor;
+    r.dataset.modoDe = d.id;
+    r.checked = modo === valor;
+    l.append(r, " " + texto);
+    modos.append(l);
+  }
+  cab.append(titulo, modos);
+  caja.append(cab);
+  const nota = document.createElement("p");
+  nota.className = "ayuda dum-nota";
+  nota.textContent = modo === "separar" ? "Cada categoría se imputa por separado, solo con sus datos." : "Cada categoría tiene su nivel en los modelos; la relación con las explicativas se estima con todos los datos.";
+  caja.append(nota);
+  // comprobación
+  const lista = document.createElement("ul");
+  lista.className = "dum-checks";
   if (a.nd === a.n) lista.append(lineaCheck("ok", `Tiene los mismos puntos que la explicada (${a.n}).`));
   else if (a.nd > a.n) lista.append(lineaCheck("aviso", `Tiene ${a.nd} puntos y la explicada ${a.n}: solo se usan los ${a.n} primeros.`));
-  else lista.append(lineaCheck("aviso", `Tiene ${a.nd} puntos y la explicada ${a.n}: desde el punto ${a.nd}, los puntos no tienen grupo.`));
-  const huecos = a.sinValor.filter(([x]) => x < a.nd);
-  if (!huecos.length) lista.append(lineaCheck("ok", "No le falta ningún valor."));
+  else lista.append(lineaCheck("aviso", `Tiene ${a.nd} puntos y la explicada ${a.n}: desde el punto ${a.nd}, los puntos no tienen categoría.`));
+  if (!a.sinValor.length) lista.append(lineaCheck("ok", "Todos los puntos tienen categoría."));
   else {
-    const k = huecos.reduce((s, [x, y]) => s + y - x + 1, 0);
-    const li = lineaCheck("aviso", `Le ${k === 1 ? "falta 1 valor" : `faltan ${k} valores`} (${textoTramos(huecos)}): esos puntos no tienen grupo`
-      + (a.sinGrupoAImputar ? `, y ${a.sinGrupoAImputar === 1 ? "1 que hay que imputar se quedará" : `${a.sinGrupoAImputar} que hay que imputar se quedarán`} sin imputar.` : "."));
+    const k = a.sinValor.reduce((s, [x, y]) => s + y - x + 1, 0);
+    const li = lineaCheck("aviso", `${k === 1 ? "1 punto no tiene" : `${k} puntos no tienen`} categoría (${textoTramos(a.sinValor)})`
+      + (a.sinGrupoAImputar ? `; ${a.sinGrupoAImputar === 1 ? "1 que hay que imputar se quedará" : `${a.sinGrupoAImputar} que hay que imputar se quedarán`} sin imputar.` : "."));
     const boton = document.createElement("button");
     boton.type = "button";
-    boton.id = "dum-rellenar";
-    boton.textContent = "Rellenar con el valor anterior";
+    boton.dataset.rellenar = d.id;
+    boton.textContent = "Rellenar con la anterior";
     boton.title = "Cambia la dummy en la fase Series" + (d.origen === "reglas" ? ". Como es una dummy con reglas, pasa a ser escrita y deja de seguir su regla." : ".");
     li.append(" ", boton);
     lista.append(li);
   }
-  const [g1, g0] = a.grupos;
-  if (!g1.puntos || !g0.puntos) lista.append(lineaCheck("aviso", `Solo tiene ${g1.puntos ? "unos" : "ceros"}: no separa nada.`));
-  else lista.append(lineaCheck("ok", "Tiene los dos grupos."));
-  if (modoDummy() === "explicativa") {
-    if (g1.puntos && g0.puntos && a.enConocidos.size === 1) {
-      const v = [...a.enConocidos][0];
-      lista.append(lineaCheck("aviso", `En los datos conocidos de la explicada la dummy siempre vale ${v}: los modelos no pueden estimar el cambio y la van a ignorar.`));
-    }
-    if (!imputacion.explicativas.length) lista.append(lineaCheck("aviso", "Como explicativa solo la usan los métodos con explicativas: elige alguna en la pestaña 3 (o usa «Separar por grupos»)."));
-    return;
-  }
-  for (const g of a.grupos) {
-    if (g.aImputar && g.conocidos.length < MIN_POR_GRUPO) {
-      lista.append(lineaCheck("aviso", `El grupo ${g.g} tiene que imputar ${g.aImputar} ${g.aImputar === 1 ? "punto" : "puntos"} con solo ${g.conocidos.length} ${g.conocidos.length === 1 ? "dato conocido" : "datos conocidos"}: es poco para que un método sea fiable.`));
+  if (a.presentes.length < 2) lista.append(lineaCheck("aviso", "Todos los puntos son de la misma categoría: no separa nada."));
+  if (modo === "nivel") {
+    const sinDatos = a.presentes.filter((cat) => !cat.conocidos.length);
+    for (const cat of sinDatos) lista.append(lineaCheck("aviso", `«${cat.nombre}» no tiene ningún dato conocido de la explicada: toma el nivel medio de las demás categorías.`));
+    if (!imputacion.explicativas.length) lista.append(lineaCheck("aviso", "Con nivel propio solo la usan los métodos con explicativas: elige alguna en la pestaña 3, o usa «Separar»."));
+  } else {
+    for (const cat of a.presentes) {
+      if (cat.aImputar && cat.conocidos.length < MIN_POR_GRUPO) lista.append(lineaCheck("aviso", `«${cat.nombre}» tiene que imputar ${cat.aImputar} ${cat.aImputar === 1 ? "punto" : "puntos"} con solo ${cat.conocidos.length} ${cat.conocidos.length === 1 ? "dato conocido" : "datos conocidos"}: es poco para que un método sea fiable.`));
     }
   }
-}
-
-function pintarGruposDummy(a) {
-  const t = dum.ui.grupos;
-  t.innerHTML = `<thead><tr><th>Grupo</th><th>Puntos</th><th title="Datos de la explicada que ven los métodos">Conocidos</th><th title="Los que quitaste en la pestaña 1 para medir el error">Quitados para probar</th><th title="Los que ya le faltaban a la explicada">Le faltaban</th></tr></thead><tbody></tbody>`;
+  caja.append(lista);
+  // categorías
+  const tablaCaja = document.createElement("div");
+  tablaCaja.className = "sel-tabla-caja dum-tabla-caja";
+  const t = document.createElement("table");
+  t.className = "sel-tabla dum-tabla";
+  t.innerHTML = `<thead><tr><th>Categoría</th><th>Puntos</th><th title="Datos de la explicada que ven los métodos">Conocidos</th><th title="Los que quitaste en la pestaña 1 para medir el error">Quitados para probar</th><th title="Los que ya le faltaban a la explicada">Le faltaban</th><th>Media</th><th>Desviación</th></tr></thead><tbody></tbody>`;
   const cuerpo = t.querySelector("tbody");
-  for (const g of a.grupos) {
+  for (const cat of a.presentes) {
     const fila = cuerpo.insertRow();
-    for (const v of [`Dummy = ${g.g}`, g.puntos, g.conocidos.length, g.quitados, g.faltaban]) fila.insertCell().textContent = v;
+    for (const v of [cat.nombre, cat.puntos, cat.conocidos.length, cat.quitados, cat.faltaban,
+      cat.conocidos.length ? cifraDum(mediaDe(cat.conocidos)) : "—", cat.conocidos.length > 1 ? cifraDum(Math.sqrt(varianzaDe(cat.conocidos))) : "—"]) fila.insertCell().textContent = v;
   }
-  const sinGrupo = a.n - a.grupos[0].puntos - a.grupos[1].puntos;
-  if (sinGrupo) {
-    const fila = cuerpo.insertRow();
-    for (const v of ["Sin grupo", sinGrupo, "", "", ""]) fila.insertCell().textContent = v;
+  const sinCategoria = a.n - a.presentes.reduce((s, cat) => s + cat.puntos, 0);
+  if (sinCategoria) { const fila = cuerpo.insertRow(); for (const v of ["Sin categoría", sinCategoria, "", "", "", "", ""]) fila.insertCell().textContent = v; }
+  tablaCaja.append(t);
+  caja.append(tablaCaja);
+  // gráfica: la explicada, con los puntos de cada categoría en su color
+  const g = document.createElement("div");
+  g.className = "dum-grafica";
+  caja.append(g);
+  dum.ui.graficas.push(g);
+  // pruebas
+  const pruebas = document.createElement("div");
+  pruebas.className = "dum-resultado";
+  const linea = (texto, clase) => { const s = document.createElement(clase ? "small" : "span"); if (clase) s.className = clase; s.textContent = texto; pruebas.append(s); };
+  if (a.welch) {
+    const w = a.welch, [c0, c1] = a.presentes;
+    const claro = w.inferior > 0 || w.superior < 0;
+    linea(`¿Cambia la explicada entre categorías? Diferencia de medias («${c1.nombre}» − «${c0.nombre}»): ${cifraDum(w.diferencia)}, con un intervalo del 95 % de ${cifraDum(w.inferior)} a ${cifraDum(w.superior)} (Welch). `
+      + (claro ? "No incluye el 0: la explicada es distinta en cada categoría." : "Incluye el 0: no se ve una diferencia clara."));
+  } else if (a.anova) {
+    linea(`¿Cambia la explicada entre categorías? ANOVA: F = ${Number.isFinite(a.anova.F) ? cifraDum(a.anova.F) : "∞"}, ${textoPDummy(a.anova.p)}. `
+      + (a.anova.p < 0.05 ? "Las medias no son todas iguales: la explicada cambia entre categorías." : "No hay indicios de que la media cambie entre categorías."));
+  } else if (a.presentes.length >= 2) linea("Hacen falta al menos 2 datos conocidos en dos categorías para comparar las medias.");
+  if (!a.hayFaltantes) linea("¿Faltan más datos en unas categorías? A la explicada no le falta ningún dato (aparte de los que quitaste): no hay nada que comparar.");
+  else if (!a.chi) linea("¿Faltan más datos en unas categorías? No se puede calcular: los datos que faltan, o los que hay, están todos en una categoría.");
+  else {
+    linea(`¿Faltan más datos en unas categorías? Chi-cuadrado = ${cifraDum(a.chi.chi)} (${a.chi.gl} ${a.chi.gl === 1 ? "grado" : "grados"} de libertad), ${textoPDummy(a.chi.p)}. `
+      + (a.chi.p < 0.05 ? "Faltan más datos en unas categorías que en otras." : "No hay indicios de que falten más datos en unas que en otras."));
+    if (a.chi.esperadoMinimo < 5) linea("Ojo: hay pocos datos faltantes (algún valor esperado de la tabla es menor que 5) y la prueba es poco fiable.", "ayuda");
   }
+  linea("Orientativo: en una serie temporal los puntos seguidos no son independientes.", "ayuda");
+  caja.append(pruebas);
+  requestAnimationFrame(() => pintarGraficaDummy(g, d, obj, c));
+  return caja;
 }
 
-function pintarGraficaDummy(d, obj, c) {
-  const x = obj.y.map((_, i) => i);
-  const grupoDe = (i) => (i < d.manual.y.length ? d.manual.y[i] : null);
-  const puntos = (g) => obj.y.map((v, i) => (grupoDe(i) === g && !obj.objetivo[i] ? v : null));
-  const trazas = [
-    { x, y: obj.y.map((v, i) => (obj.objetivo[i] ? null : v)), type: "scatter", mode: "lines", name: nombreDe(obj.serie), line: { color: c.axis, width: 1 }, hoverinfo: "skip" },
-    { x, y: puntos(1), type: "scatter", mode: "markers", name: "Dummy = 1", marker: { color: colorDe(d, c), size: 5 }, hovertemplate: "<b>%{y:.2f}</b> · punto %{x}<extra>dummy = 1</extra>" },
-    { x, y: puntos(0), type: "scatter", mode: "markers", name: "Dummy = 0", marker: { color: c.muted, size: 5 }, hovertemplate: "<b>%{y:.2f}</b> · punto %{x}<extra>dummy = 0</extra>" },
-  ];
+function pintarGraficaDummy(g, d, obj, c) {
+  if (!g.isConnected) return;
+  const x = obj.y.map((_, i) => i), niveles = nivelesDe(d);
+  const color = (k) => (k < N_COLORES ? c.series[k] : colorInicial(k));
+  const trazas = [{ x, y: obj.y.map((v, i) => (obj.objetivo[i] ? null : v)), type: "scatter", mode: "lines", name: nombreDe(obj.serie), line: { color: c.axis, width: 1 }, hoverinfo: "skip", showlegend: false }];
+  niveles.forEach((nombre, k) => {
+    const y = obj.y.map((v, i) => (i < d.manual.y.length && d.manual.y[i] === k && !obj.objetivo[i] ? v : null));
+    if (y.some((v) => v !== null)) trazas.push({ x, y, type: "scatter", mode: "markers", name: nombre, marker: { color: color(k), size: 5 }, hovertemplate: `<b>%{y:.2f}</b> · punto %{x}<extra>${nombre}</extra>` });
+  });
   const eje = (texto) => ({ title: { text: texto, font: { color: c.muted, size: 12 }, standoff: 8 }, gridcolor: c.grid, zeroline: false, linecolor: c.axis, tickfont: { color: c.muted, size: 11 }, ticks: "", automargin: true });
-  Plotly.react(dum.ui.grafica, trazas, {
+  Plotly.react(g, trazas, {
     paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: { family: c.fuente, color: c.ink2 },
-    margin: { t: 8, r: 12, b: 8, l: 56 }, height: 300,
+    margin: { t: 8, r: 12, b: 8, l: 56 }, height: 260,
     xaxis: { ...eje("Punto"), showline: true, showgrid: false }, yaxis: { ...eje("Valor"), showline: false },
-    hovermode: "closest", showlegend: true, legend: { orientation: "h", x: 0, y: 1.12, font: { color: c.ink2, size: 12 } },
+    hovermode: "closest", showlegend: true, legend: { orientation: "h", x: 0, y: 1.15, font: { color: c.ink2, size: 12 } },
     hoverlabel: { bgcolor: c.surface, bordercolor: c.axis, font: { color: c.ink, family: c.fuente, size: 13 } },
   }, { responsive: true, displaylogo: false, displayModeBar: false });
-}
-
-const cifraDum = (v, dec = 2) => v.toLocaleString("es-ES", { minimumFractionDigits: dec, maximumFractionDigits: dec });
-const textoPDummy = (p) => (p < 0.001 ? "p < 0,001" : `p = ${cifraDum(p, 3)}`);
-
-function pintarPruebasDummy(a) {
-  const [g1, g0] = a.grupos;
-  const w = a.welch;
-  const tabla = (g) => g.conocidos.length ? `media ${cifraDum(mediaDe(g.conocidos))}${g.conocidos.length > 1 ? `, desviación ${cifraDum(Math.sqrt(varianzaDe(g.conocidos)))}` : ""} (${g.conocidos.length} datos)` : "sin datos conocidos";
-  dum.ui.welch.replaceChildren();
-  const lineas = [`Dummy = 1: ${tabla(g1)}.`, `Dummy = 0: ${tabla(g0)}.`];
-  if (w) {
-    const claro = w.inferior > 0 || w.superior < 0;
-    lineas.push(`Diferencia de medias (1 − 0): ${cifraDum(w.diferencia)}, con un intervalo del 95 % de ${cifraDum(w.inferior)} a ${cifraDum(w.superior)} (Welch). `
-      + (claro ? "El intervalo no incluye el 0: la explicada es distinta en cada grupo." : "El intervalo incluye el 0: no se ve una diferencia clara entre los grupos."));
-  } else {
-    lineas.push("Hacen falta al menos 2 datos conocidos en cada grupo para comparar las medias.");
-  }
-  for (const l of lineas) { const p = document.createElement("span"); p.textContent = l; dum.ui.welch.append(p); }
-  const nota = document.createElement("small");
-  nota.className = "ayuda";
-  nota.textContent = "Orientativo: en una serie temporal los puntos seguidos no son independientes, y el intervalo sale más estrecho de lo que debería.";
-  dum.ui.welch.append(nota);
-
-  const ch = a.chi;
-  dum.ui.chi.replaceChildren();
-  const lineasChi = [];
-  if (!a.hayFaltantes) lineasChi.push("A la explicada no le falta ningún dato (aparte de los que quitaste para probar): no hay nada que comparar.");
-  else if (!ch) lineasChi.push("Todos los datos que faltan, o todos los que hay, están en un mismo grupo: no se puede calcular.");
-  else {
-    lineasChi.push(`Le faltaban ${g1.faltaban} de ${g1.puntos} puntos con dummy = 1 y ${g0.faltaban} de ${g0.puntos} con dummy = 0.`);
-    lineasChi.push(`Chi-cuadrado = ${cifraDum(ch.chi)}, ${textoPDummy(ch.p)}. ` + (ch.p < 0.05
-      ? "Faltan más datos en un grupo que en otro: que falte un dato depende de la dummy."
-      : "No hay indicios de que falten más datos en un grupo que en otro."));
-    if (ch.esperadoMinimo < 5) lineasChi.push("Ojo: hay pocos datos faltantes (algún valor esperado de la tabla es menor que 5) y la prueba es poco fiable.");
-  }
-  for (const l of lineasChi) { const p = document.createElement("span"); p.textContent = l; dum.ui.chi.append(p); }
 }

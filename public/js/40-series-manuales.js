@@ -43,31 +43,47 @@ function resumenManual(s) {
   const faltan = s.datos.n_faltantes;
   const huecos = faltan ? `  ·  ${faltan} ${faltan === 1 ? "dato faltante" : "datos faltantes"}` : "";
   if (esDummy(s)) {
-    const unos = s.manual.y.filter((v) => v === 1).length, ceros = s.manual.y.filter((v) => v === 0).length;
-    return `${s.manual.y.length} puntos  ·  dummy ${NOMBRE_ORIGEN[s.origen]}  ·  ${unos} con 1 y ${ceros} con 0` + huecos;
+    if (esBinaria(s)) {
+      const unos = s.manual.y.filter((v) => v === 1).length, ceros = s.manual.y.filter((v) => v === 0).length;
+      return `${s.manual.y.length} puntos  ·  dummy ${NOMBRE_ORIGEN[s.origen]}  ·  ${unos} con 1 y ${ceros} con 0` + huecos.replace("dato faltante", "punto sin categoría").replace("datos faltantes", "puntos sin categoría");
+    }
+    const cuenta = s.niveles.map((nombre, k) => `${nombre} (${s.manual.y.filter((v) => v === k).length})`);
+    return `${s.manual.y.length} puntos  ·  ${s.niveles.length} categorías: ${cuenta.slice(0, 6).join(", ")}${cuenta.length > 6 ? "…" : ""}`
+      + huecos.replace("dato faltante", "punto sin categoría").replace("datos faltantes", "puntos sin categoría");
   }
   return `${s.manual.y.length} puntos  ·  serie ${NOMBRE_ORIGEN[s.origen]}` + huecos;
 }
 
-// En una dummy solo valen 0 y 1: lo demás queda como dato faltante, y se cuenta para avisar
-function binarizar(s) {
-  if (!esDummy(s)) return;
-  let malos = 0;
-  s.manual.y = s.manual.y.map((v) => {
-    if (v === null || v === 0 || v === 1) return v;
-    malos++;
-    return null;
-  });
-  s.manual.noBinarios = malos;
+// Las categorías de una dummy a partir de lo escrito o importado (textos): cada valor distinto es una categoría. Si
+// solo hay 0 y 1 (o TRUE/FALSE, VERDADERO/FALSO, sí/no), es una dummy de 0 y 1; si la mayoría son TRUE/FALSE, sí/no…,
+// también, y lo demás («quizá») queda sin dato. Si todas son números (1, 2, 3…), en orden numérico; si no, en el orden
+// en que aparecen. Devuelve { y (número de categoría o null), niveles }.
+const palabraLogica = (t) => t.toLowerCase() in VALORES_LOGICOS;
+const valorLogico = (t) => (palabraLogica(t) ? VALORES_LOGICOS[t.toLowerCase()] : t === "0" ? 0 : t === "1" ? 1 : null);
+// Una columna de sí/no: todo 0/1 o palabras lógicas, o una mayoría de palabras lógicas (los números sueltos no cuentan:
+// una columna 0, 1, 2 son tres categorías)
+const esColumnaLogica = (presentes) => presentes.length > 0 && (presentes.every((t) => valorLogico(t) !== null) || presentes.filter(palabraLogica).length > presentes.length / 2);
+function categoriasDe(valores) {
+  const textos = valores.map((v) => (v === null || v === undefined ? null : String(v).trim())).map((v) => (v === "" ? null : v));
+  const logico = valorLogico;
+  const presentes = textos.filter((t) => t !== null);
+  if (esColumnaLogica(presentes)) return { y: textos.map((t) => (t === null ? null : logico(t))), niveles: [...NIVELES_BINARIOS] };
+  const numero = (t) => Number(t.replace(",", "."));
+  let niveles = [...new Set(presentes)];
+  if (niveles.every((t) => Number.isFinite(numero(t)))) niveles.sort((a, b) => numero(a) - numero(b));
+  if (!niveles.length) niveles = [...NIVELES_BINARIOS];
+  return { y: textos.map((t) => (t === null ? null : niveles.indexOf(t))), niveles };
 }
-const avisoNoBinarios = (s) => (esDummy(s) && s.manual.noBinarios
-  ? ` ${s.manual.noBinarios === 1 ? "1 valor no era 0 ni 1 y queda" : `${s.manual.noBinarios} valores no eran 0 ni 1 y quedan`} como dato faltante.` : "");
+const avisoCategorias = (s) => (esDummy(s) && s.niveles && !esBinaria(s) ? ` ${s.niveles.length} categorías: ${s.niveles.slice(0, 6).join(", ")}${s.niveles.length > 6 ? "…" : ""}.` : "");
 
 // ----- Leer texto: una columna de valores, o una tabla (copiada de Excel o de un CSV) -----
 // Devuelve { nombres, datos } con datos[fila][columna] = número o null.
 // Con "logicos" (las dummy), TRUE/FALSE, VERDADERO/FALSO y sí/no se leen como 1 y 0.
 const VALORES_LOGICOS = { true: 1, false: 0, verdadero: 1, falso: 0, "sí": 1, si: 1, no: 0, yes: 1 };
-function interpretarTexto(texto, { logicos = false } = {}) {
+// Con "crudo" (las dummy), los valores se devuelven como texto, sin pasarlos a número. Ahí los títulos también son
+// texto: con "sinTitulos" no se busca fila de títulos, y en cualquier caso un primer valor que se repite más abajo en su
+// columna es un dato (una categoría), no un título.
+function interpretarTexto(texto, { logicos = false, crudo = false, sinTitulos = false } = {}) {
   const lineas = texto.replace(/\r/g, "").split("\n");
   if (lineas.length && lineas[lineas.length - 1].trim() === "") lineas.pop(); // el salto de línea del final
   if (!lineas.some((l) => l.trim() !== "")) return { nombres: [], datos: [] };
@@ -89,11 +105,13 @@ function interpretarTexto(texto, { logicos = false } = {}) {
   const filas = lineas.map((l) => partir(l).map((t) => t.trim()));
   // Primera fila de títulos: todas sus celdas con algo son texto
   const primera = filas.find((f) => f.some((t) => t !== ""));
-  const conTitulos = primera.every((t) => t === "" || Number.isNaN(numero(t)));
+  const repetido = (t, k) => t !== "" && filas.filter((f) => f !== primera && (f[k] ?? "").trim() === t).length > 0;
+  const conTitulos = !sinTitulos && primera.every((t) => t === "" || Number.isNaN(numero(t))) && !(crudo && primera.some(repetido));
   const nColumnas = Math.max(...filas.map((f) => f.length));
   const nombres = Array.from({ length: nColumnas }, (_, k) => (conTitulos && primera[k]) || `Columna ${k + 1}`);
   const cuerpo = conTitulos ? filas.slice(filas.indexOf(primera) + 1) : filas;
   const datos = cuerpo.map((f) => Array.from({ length: nColumnas }, (_, k) => {
+    if (crudo) return (f[k] ?? "").trim() || null;
     const v = numero(f[k] ?? "");
     return Number.isNaN(v) ? null : v;
   }));
@@ -101,14 +119,22 @@ function interpretarTexto(texto, { logicos = false } = {}) {
 }
 
 // Qué columna usar por defecto: la primera que sea en su mayoría numérica, saltándose un índice 0, 1, 2...
-// En una dummy, antes que nada la primera columna que solo tenga ceros y unos.
+// En una dummy (tabla en texto), la primera columna de sí/no (TRUE/FALSE…); si no hay, la primera que parezca
+// categórica: valores que se repiten, entre 2 y 60 distintos (PAÍS, trimestre, 0/1…); así se saltan el índice y las
+// columnas numéricas.
 function columnaPorDefecto(tabla, dummy = false) {
   const n = tabla.nombres.length;
   if (dummy) {
     for (let k = 0; k < n; k++) {
-      const col = tabla.datos.map((f) => f[k]).filter((v) => v !== null);
-      if (col.length && col.every((v) => v === 0 || v === 1)) return k;
+      const col = tabla.datos.map((f) => f[k]).filter((v) => v !== null).map((v) => String(v).trim()).filter((v) => v !== "");
+      if (esColumnaLogica(col) && col.some(palabraLogica)) return k;
     }
+    for (let k = 0; k < n; k++) {
+      const col = tabla.datos.map((f) => f[k]).filter((v) => v !== null);
+      const distintos = new Set(col).size;
+      if (col.length && distintos >= 2 && distintos <= 60 && distintos < col.length) return k;
+    }
+    return 0;
   }
   const candidatas = [];
   for (let k = 0; k < n; k++) {
@@ -137,7 +163,8 @@ function ajustarEjeY(s) {
 }
 
 // ----- Mantener al día panel, datos y gráfica -----
-const textoDe = (s) => s.manual.y.map((v) => (v === null ? "" : v)).join("\n") + "\n";
+// los valores en el cuadro de texto; en una dummy con categorías, sus nombres
+const textoDe = (s) => s.manual.y.map((v) => (v === null ? "" : esDummy(s) && !esBinaria(s) ? s.niveles[v] : v)).join("\n") + "\n";
 
 // Rellena el panel de la serie con sus datos. "escribirTexto" es false mientras se teclea en el cuadro.
 function pintarPanelManual(s, escribirTexto = true) {
@@ -152,7 +179,7 @@ function pintarPanelManual(s, escribirTexto = true) {
     }
     const archivo = s.origen === "importar" && s.manual.archivo ? `${s.manual.archivo}: ` : "";
     ui.estado.textContent = (s.origen === "importar" && !s.manual.archivo) ? "" : archivo + resumen
-      + (s.manual.avisoCorte ? ` Se usaron solo los primeros ${MAX_PUNTOS_MANUAL}.` : "") + avisoNoBinarios(s);
+      + (s.manual.avisoCorte ? ` Se usaron solo los primeros ${MAX_PUNTOS_MANUAL}.` : "") + avisoCategorias(s);
   }
   if (s.origen === "escribir" && escribirTexto) textoManual.value = s.manual.y.every((v) => v === null) ? "" : textoDe(s);
   if (s.origen === "dibujar" && escribirTexto) textoDibujo.value = s.manual.y.every((v) => v === null) ? "" : textoDe(s);
@@ -173,7 +200,9 @@ function cambioManual(s, escribirTexto = true) {
 
 // Toma los valores de un texto (escrito, pegado o leído de un archivo).
 function leerTexto(s, texto, ajustarEje) {
-  const tabla = interpretarTexto(texto, { logicos: esDummy(s) });
+  // una dummy escrita a mano, en una sola columna, no lleva títulos (su primera línea ya es una categoría)
+  const unaColumna = !texto.split("\n").some((l) => /[\t;]/.test(l));
+  const tabla = interpretarTexto(texto, { logicos: esDummy(s), crudo: esDummy(s), sinTitulos: esDummy(s) && s.origen !== "importar" && unaColumna });
   let y;
   if (tabla.nombres.length === 0) {
     y = Array(s.manual.y.length || 100).fill(null); // texto vacío: se conserva el número de puntos
@@ -185,7 +214,7 @@ function leerTexto(s, texto, ajustarEje) {
   }
   s.manual.avisoCorte = y.length > MAX_PUNTOS_MANUAL;
   s.manual.y = y.slice(0, MAX_PUNTOS_MANUAL);
-  binarizar(s);
+  if (esDummy(s)) Object.assign(s, (({ y, niveles }) => ({ niveles, manual: { ...s.manual, y } }))(categoriasDe(s.manual.y)));
   if (ajustarEje) ajustarEjeY(s);
   cambioManual(s, false);
 }
@@ -217,7 +246,7 @@ for (const origen of ["importar", "escribir"]) {
     const s = activa;
     s.manual.col = Number(tablaUI[origen].selector.value);
     s.manual.y = s.manual.tabla.datos.map((f) => f[s.manual.col]).slice(0, MAX_PUNTOS_MANUAL);
-    binarizar(s);
+    if (esDummy(s)) Object.assign(s, (({ y, niveles }) => ({ niveles, manual: { ...s.manual, y } }))(categoriasDe(s.manual.y)));
     ajustarEjeY(s);
     cambioManual(s, origen === "escribir");
   });
@@ -546,12 +575,12 @@ function anadirSerieManual(origen, { dummy = false } = {}) {
   s.periodo = periodoVacio();
   if (dummy) {
     s.dummy = true;
+    s.niveles = [...NIVELES_BINARIOS];
     Object.assign(s.manual, EJE_DUMMY);
-    if (origen === "reglas") { s.reglas = reglasIniciales(n); s.manual.y = valoresDeReglas(s).y; }
+    if (origen === "reglas") { s.reglas = reglasIniciales(n); const v = valoresDeReglas(s); s.manual.y = v.y; s.niveles = v.niveles; }
   }
   recalcularManual(s);
   series.push(s);
-  anadirAlPanel(s);   // en un panel: una variable nueva (en todas las unidades, o general); las dummy no
   claseSeries = claseDe(s);
   activa = s;
   aplicarSerie(s);

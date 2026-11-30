@@ -13,7 +13,7 @@ const esDummy = (s) => Boolean(s) && s.dummy === true;
 const claseDe = (s) => (esDummy(s) ? "dummy" : "numerica");
 const seriesDeClase = (clase = claseSeries) => series.filter((s) => claseDe(s) === clase);
 const seriesNumericas = () => seriesDeClase("numerica");
-// Las series que enseña la fase Series en cada clase (en un panel también todas, agrupadas por unidad: 22-panel.js)
+// Las series que enseña la fase Series en cada clase
 const enVista = () => true;
 const seriesEnVista = (clase = claseSeries) => seriesDeClase(clase);
 
@@ -61,10 +61,9 @@ function nuevaSerie() {
   return { id: contadorSeries, nombre: "Serie " + contadorSeries, slot, color: colorInicial(slot), descomponer: false, estado: estadoSoloNivel(), datos: null, incluidas: [] };
 }
 
-// Si se borra el nombre, se muestra "Serie N" para que la pestaña nunca quede vacía. En un panel: "serie · unidad".
-const nombreDe = (s) => (panel && esDelPanel(s) ? nombreEnPanel(s) : s.nombre.trim() || "Serie " + s.id);
-// En las pestañas de un bloque (ya dice de qué unidad es) basta con el nombre de la serie
-const nombreCorto = (s) => s.nombre.trim() || "Serie " + s.id;
+// Si se borra el nombre, se muestra "Serie N" para que la pestaña nunca quede vacía.
+const nombreDe = (s) => s.nombre.trim() || "Serie " + s.id;
+const nombreCorto = nombreDe;
 const colorDe = (s, c) => (typeof s.color === "number" ? c.series[s.color] : s.color);
 
 // ---------- Identidad de la serie: color y nombre ----------
@@ -390,9 +389,8 @@ function pestanaSerie(s) {
   return tab;
 }
 
-// «+ Nueva serie» (o dummy) con su menú de formas de crearla. En un panel, cada bloque tiene el suyo: "unidad" dice
-// dónde va la serie (null = General)
-function botonNuevaSerie(dummy, unidad) {
+// «+ Nueva serie» (o dummy) con su menú de formas de crearla
+function botonNuevaSerie(dummy) {
   const envoltorio = document.createElement("div");
   envoltorio.className = "nueva-serie";
   const nueva = document.createElement("button");
@@ -400,14 +398,7 @@ function botonNuevaSerie(dummy, unidad) {
   nueva.className = "anadir-serie";
   nueva.dataset.accion = "menu-nueva";
   nueva.setAttribute("aria-haspopup", "true");
-  if (unidad !== undefined) {
-    nueva.dataset.unidad = unidad === null ? "" : unidad;
-    nueva.textContent = "+";
-    nueva.title = "Nueva serie aquí";
-    nueva.setAttribute("aria-label", "Nueva serie aquí");
-  } else {
-    nueva.textContent = dummy ? "+ Nueva dummy" : "+ Nueva serie";
-  }
+  nueva.textContent = dummy ? "+ Nueva dummy" : "+ Nueva serie";
   const menu = document.createElement("div");
   menu.className = "menu-nueva";
   menu.hidden = true;
@@ -440,8 +431,6 @@ function renderPestanasPanel() {
   const cont = document.getElementById("pestanas-series");
   cont.replaceChildren();
   const dummy = claseSeries === "dummy";
-  cont.classList.toggle("en-bloques", Boolean(panel) && !dummy);
-  if (panel && !dummy) { renderBloquesPanel(cont); return; }   // un panel: en bloques por unidad
   for (const s of seriesEnVista()) cont.append(pestanaSerie(s));
   cont.append(botonNuevaSerie(dummy));
 }
@@ -461,22 +450,17 @@ function renderPestanasGrafica() {
     cont.append(boton);
   };
   const deLaClase = seriesEnVista();
-  for (const s of deLaClase) pestana(s.id, nombreDe(s), s.color);   // en un panel, con su unidad: «Indicador · España»
+  for (const s of deLaClase) pestana(s.id, nombreDe(s), s.color);
   if (deLaClase.length > 1) pestana("todas", "Todas");
-  // en un panel, la variable de la serie que se edita en todas las unidades donde está, para compararlas
-  const v = panel && activa && claseSeries === "numerica" ? variableDe(activa) : null;
-  if (v && emparejadas(activa).length > 1) pestana(`var:${v.id}`, `${v.nombre} en cada ${nombreUnidadMinuscula()}`);
 }
 
 function renderPestanas() {
-  renderPanelBarra();
   renderClases();
   renderPestanasPanel();
   renderPestanasGrafica();
   mostrarClaseVacia();
   refrescarColor();
   refrescarNombre();
-  pintarCamposPanel();   // en un panel: la unidad y la variable de la serie que se edita
 }
 
 // Cambia entre las series numéricas y las dummy: vuelve a la última que se abrió de esa clase
@@ -507,7 +491,6 @@ function guardarActiva() {
   if (form.hidden) return;   // clase sin series: el panel está escondido y no es de la serie activa
   activa.estado = leerEstado();
   activa.nombre = form.elements.nombre.value;
-  if (panel) sincronizarNombrePanel(activa);   // en un panel, el nombre es el de la variable, en todas las unidades
 }
 
 function elegirSerie(s) {
@@ -525,7 +508,6 @@ function anadirSerie() {
   guardarActiva();
   const s = nuevaSerie();
   series.push(s);
-  anadirAlPanel(s);   // en un panel: una variable nueva (en todas las unidades, o general)
   activa = s;
   aplicarSerie(s);
   if (vista !== "todas") vista = s.id;
@@ -533,29 +515,26 @@ function anadirSerie() {
   draw();
 }
 
-// ¿Se puede cerrar? Las dummy, siempre; una numérica (o, en un panel, su variable entera), si queda alguna otra numérica
-const sePuedeQuitar = (s) => esDummy(s) || seriesNumericas().some((x) => !seriesAlQuitar(s).includes(x));
+// ¿Se puede cerrar? Las dummy, siempre; una numérica, si queda alguna otra numérica
+const sePuedeQuitar = (s) => esDummy(s) || seriesNumericas().length > 1;
 
 function cerrarSerie(s) {
   if (!sePuedeQuitar(s)) return;
-  const grupo = seriesAlQuitar(s);   // en un panel, la variable en todas las unidades
-  if (grupo.length > 1 && !confirm(`¿Quitar la variable «${nombreVariable(s)}» de todas las unidades (${grupo.length} series)?`)) return;
-  for (const x of grupo) if (!esDummy(x)) olvidarEnImputacion(x);
-  quitarSeries(grupo);
+  if (!esDummy(s)) olvidarEnImputacion(s);
+  quitarSeries([s]);
 }
 
 // Saca las series de la lista y elige otra de las que se ven (o deja la vista vacía, si no queda ninguna)
 function quitarSeries(lista) {
-  if (imputacion.dummy && lista.some((s) => s.id === imputacion.dummy.serieId)) imputacion.dummy = { ...imputacion.dummy, serieId: null };
+  if (Array.isArray(imputacion.dummies)) imputacion.dummies = imputacion.dummies.filter((d) => !lista.some((s) => s.id === d.serieId));   // las dummy elegidas que se quitan
   guardarActiva();
   const antes = seriesEnVista();
   const posicion = antes.indexOf(activa);
   const eraActiva = lista.includes(activa) || !enVista(activa);
   series = series.filter((x) => !lista.includes(x));
-  limpiarVariablesPanel();
   const quedan = seriesEnVista();
   if (eraActiva) activa = quedan.length ? quedan[Math.max(0, Math.min(posicion, quedan.length) - 1)] : seriesNumericas()[0];
-  const sigue = (v) => v === "todas" || (esVistaVariable(v) ? series.some((x) => `var:${x.variable}` === v) : series.some((x) => x.id === v));
+  const sigue = (v) => v === "todas" || series.some((x) => x.id === v);
   if (!sigue(vista)) vista = quedan.length ? activa.id : null;
   if (vista === "todas" && quedan.length < 2) vista = quedan.length ? quedan[0].id : null;   // con una sola ya no hay "Todas"
   if (eraActiva) aplicarSerie(activa);   // después de cambiar la vista: al aplicarla se puede repintar
@@ -600,9 +579,7 @@ document.getElementById("pestanas-series").addEventListener("click", (e) => {
     const abierto = !boton.nextElementSibling.hidden;
     document.querySelectorAll(".menu-nueva").forEach((m) => { m.hidden = true; });   // solo un menú abierto a la vez
     boton.nextElementSibling.hidden = abierto;
-    panelDestino = boton.dataset.unidad === undefined ? null : boton.dataset.unidad === "" ? null : Number(boton.dataset.unidad);
   }
-  else if (boton.dataset.accion.startsWith("unidad-")) accionUnidad(boton);
   else if (boton.dataset.accion === "nueva") anadirSerie();
   else if (boton.dataset.accion.startsWith("nueva-")) anadirSerieManual(boton.dataset.accion.slice(6));
   else if (boton.dataset.accion.startsWith("dummy-")) anadirSerieManual(boton.dataset.accion.slice(6), { dummy: true });
@@ -612,7 +589,7 @@ document.getElementById("pestanas-grafica").addEventListener("click", (e) => {
   const boton = e.target.closest("button");
   if (!boton) return;
   const v = boton.dataset.vista;
-  vista = v === "todas" || esVistaVariable(v) ? v : Number(v);
+  vista = v === "todas" ? v : Number(v);
   renderPestanasGrafica();
   repintar();
 });

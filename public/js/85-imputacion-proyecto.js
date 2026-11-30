@@ -19,10 +19,15 @@ function imputacionDesdeGuardada(guardada, mapa) {
       .filter((t) => Array.isArray(t) && t.length === 2 && t.every((v) => Number.isInteger(v) && v >= 0))
       .map(([a, b]) => [Math.min(a, b), Math.max(a, b)]);
   }
-  // la variable dummy (pestaña 2): solo si sigue siendo una dummy del proyecto
-  const idDummy = guardada && guardada.dummy ? mapa[guardada.dummy.serieId] : undefined;
-  if (idDummy !== undefined && series.some((x) => x.id === idDummy && esDummy(x))) e.dummy.serieId = idDummy;
-  if (guardada && guardada.dummy && ["explicativa", "separar"].includes(guardada.dummy.modo)) e.dummy.modo = guardada.dummy.modo;
+  // las variables dummy (pestaña 2): las que siguen siendo dummy del proyecto, cada una con su modo. Un proyecto
+  // anterior guardaba una sola (guardada.dummy, con los modos "explicativa" o "separar")
+  const elegidas = guardada && Array.isArray(guardada.dummies) ? guardada.dummies
+    : guardada && guardada.dummy && guardada.dummy.serieId != null ? [{ serieId: guardada.dummy.serieId, modo: guardada.dummy.modo === "separar" ? "separar" : "nivel" }] : [];
+  e.dummies = [];
+  for (const d of elegidas) {
+    const id = d && mapa[d.serieId];
+    if (id !== undefined && series.some((x) => x.id === id && esDummy(x)) && !e.dummies.some((x) => x.serieId === id)) e.dummies.push({ serieId: id, modo: d.modo === "separar" ? "separar" : "nivel" });
+  }
   const nuevas = (guardada && Array.isArray(guardada.explicativas) ? guardada.explicativas : []).map((id) => mapa[id]);
   e.explicativas = [...new Set(nuevas.filter((id) => id !== undefined && id !== e.explicada.serieId))];
   // métodos de imputación elegidos y sus parámetros (solo los que existen)
@@ -73,23 +78,5 @@ function imputacionDesdeGuardada(guardada, mapa) {
   if (entero(p.mi_iteraciones, 10, 500)) e.parametros.mi_iteraciones = p.mi_iteraciones;
   if (entero(p.mi_semilla, 0, 1000000)) e.parametros.mi_semilla = p.mi_semilla;
   if (["media", "mediana"].includes(p.mi_combinar)) e.parametros.mi_combinar = p.mi_combinar;
-  // proyectos de panel: qué se imputa (una serie o una variable en todas las unidades), las reglas de las explicativas
-  // de cada unidad, los métodos y la elección de la Selección
-  const gp = guardada && guardada.panel;
-  if (gp && typeof gp === "object") {
-    const r = gp.reglas || {};
-    const enteros = (lista) => (Array.isArray(lista) ? lista.filter(Number.isInteger) : []);
-    e.panel = {
-      modo: gp.modo === "variable" ? "variable" : "serie",
-      reglas: {
-        generales: enteros(r.generales).map((id) => mapa[id]).filter((id) => id !== undefined),
-        porUnidad: Object.fromEntries(Object.entries(r.porUnidad && typeof r.porUnidad === "object" ? r.porUnidad : {})
-          .map(([u, ids]) => [u, enteros(ids).map((id) => mapa[id]).filter((id) => id !== undefined)])),
-      },
-      metodos: (Array.isArray(gp.metodos) ? gp.metodos : []).filter((id) => METODOS_IMPUTACION.some((m) => m.id === id)),
-      seleccion: METODOS_IMPUTACION.some((m) => m.id === gp.seleccion) ? gp.seleccion : null,
-      porUnidad: Object.fromEntries(Object.entries(gp.porUnidad && typeof gp.porUnidad === "object" ? gp.porUnidad : {}).filter(([, m]) => METODOS_IMPUTACION.some((x) => x.id === m))),
-    };
-  }
   return e;
 }

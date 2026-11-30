@@ -2,7 +2,7 @@
 import numpy as np
 
 from ..errores import ErrorDeEntrada
-from . import con_explicativas, multiple, simples
+from . import con_explicativas, kalman, multiple, simples
 from .metricas import Z_95, evaluar
 from .preparar import Problema, alinear, preparar
 
@@ -25,8 +25,13 @@ METODOS = {
     "polinomica": ("Interpolación polinómica (spline cúbica)", "referencia", False, simples.polinomica),
     "pchip": ("Interpolación PCHIP", "referencia", False, simples.pchip),
     "makima": ("Interpolación makima", "referencia", False, simples.makima),
+    "kalman": ("Kalman (modelo estructural)", "explicito", False, kalman.kalman),
+    "kalman_explicativas": ("Kalman con explicativas", "explicito", True, kalman.kalman_explicativas),
 }
 REFERENCIA = "interpolacion"  # con qué se compara la mejora de cada método
+# Métodos con explicativas que necesitan la serie en su orden temporal: con la dummy en «separar» ven la serie entera
+# (con los puntos del otro grupo como si no tuvieran dato), como las interpolaciones, y no solo las filas de su grupo
+TEMPORALES = {"kalman_explicativas"}
 
 
 def como_lista(vector):
@@ -44,17 +49,18 @@ def _salida(salida):
     return completa, desviacion, (resto[0] if resto else None)
 
 
-def _por_grupos(funcion, problema, parametros, grupos, por_filas):
-    """Aplica el método a cada grupo de la dummy por separado y junta lo imputado en su sitio.
+def _por_grupos(funcion, problema, parametros, grupos, por_filas, nombres=None):
+    """Aplica el método a cada grupo (cada categoría de las dummy) por separado y junta lo imputado en su sitio.
 
     Cada grupo solo ve sus propios datos. Los métodos que usan el tiempo (interpolaciones, medias móviles, último
     valor, media estacional...) reciben la serie entera, con los puntos del otro grupo como si no tuvieran dato y sin
     tener que imputarlos: así siguen midiendo las distancias en el tiempo real. Los modelos (`por_filas`: regresión,
     EM, imputación múltiple) reciben solo las filas de su grupo, para que las del otro no entren en sus medias y
-    covarianzas. Un punto sin valor en la dummy no es de ningún grupo y se queda sin imputar."""
+    covarianzas. Un punto sin valor en la dummy no es de ningún grupo y se queda sin imputar.
+    grupos: el número de grupo de cada punto (NaN = ninguno); nombres: el nombre de cada grupo, para los errores."""
     completa = problema.y.copy()
     desviacion = muestras = None
-    for valor in (0, 1):
+    for valor in np.unique(grupos[~np.isnan(grupos)]):
         del_grupo = grupos == valor
         if not (del_grupo & problema.objetivo).any():
             continue                                     # este grupo no tiene nada que imputar
@@ -69,7 +75,8 @@ def _por_grupos(funcion, problema, parametros, grupos, por_filas):
         try:
             parcial, desv, varias = _salida(funcion(sub, parametros))
         except ErrorDeEntrada as error:
-            raise ErrorDeEntrada(f"En el grupo con la dummy = {valor}: {error}") from error
+            nombre = nombres.get(int(valor), int(valor)) if nombres else int(valor)
+            raise ErrorDeEntrada(f"En el grupo «{nombre}»: {error}") from error
         destino = filas[sub.objetivo]                      # lo que este grupo tenía que imputar
         origen = np.flatnonzero(sub.objetivo)
         completa[destino] = parcial[origen]
@@ -87,7 +94,52 @@ def _por_grupos(funcion, problema, parametros, grupos, por_filas):
     return completa, desviacion, muestras
 
 
-def imputar(y, quitados, explicativas, metodos, comparar_con=(), grupos=None, modo_dummy="separar"):
+def _resultado(fila, problema, completa, desviacion, muestras, referencia, otras):
+    """Lo que se devuelve de un método: lo imputado, su intervalo (si lo da) y sus errores."""
+    metricas, por_tramo, sesgos = evaluar(problema, completa, referencia, desviacion, otras, muestras)
+    intervalo = None
+    if desviacion is not None:
+        intervalo = {"inferior": como_lista(completa - Z_95 * desviacion), "superior": como_lista(completa + Z_95 * desviacion)}
+    return {
+        **fila, "error": None, "imputado": como_lista(completa), "intervalo": intervalo,
+        "sesgo_correlacion": [redondear(s) for s in sesgos],
+        "sin_imputar": int((problema.objetivo & np.isnan(completa)).sum()),
+        "metricas": {clave: (valor if clave == "n" else redondear(valor)) for clave, valor in metricas.items()},
+        "por_tramo": [{**t, "mae": redondear(t["mae"]), "rmse": redondear(t["rmse"])} for t in por_tramo],
+    }
+
+
+def _efectos(codigos, conocidos):
+    """Columnas de una categórica para los modelos (nivel propio de cada categoría), con codificación de efectos: una
+    por cada categoría con datos conocidos menos una (la de referencia): 1 en sus puntos, −1 en los de la referencia y
+    0 en los demás. Una categoría sin ningún dato conocido tiene todas a 0 y toma el nivel medio de las demás. Los
+    puntos sin categoría quedan sin dato en esas columnas."""
+    con_datos = sorted({int(c) for c in codigos[conocidos & ~np.isnan(codigos)]})
+    if len(con_datos) < 2:
+        return np.empty((len(codigos), 0))
+    referencia, otras = con_datos[-1], con_datos[:-1]
+    columnas = np.zeros((len(codigos), len(otras)))
+    for j, c in enumerate(otras):
+        columnas[codigos == c, j] = 1
+    columnas[codigos == referencia, :] = -1
+    columnas[np.isnan(codigos), :] = np.nan
+    return columnas
+
+
+def _categoricas(categoricas, grupos, modo_dummy, n):
+    """Las dummy de la petición como [(códigos, modo, niveles)]; la forma antigua (una dummy 0/1 en grupos, con
+    modo_dummy "separar" o "explicativa") se traduce a la nueva."""
+    if categoricas is None and grupos is not None:
+        categoricas = [{"valores": grupos, "modo": "separar" if modo_dummy == "separar" else "nivel"}]
+    lista = []
+    for c in categoricas or []:
+        if c.get("modo") not in ("nivel", "separar"):
+            raise ErrorDeEntrada("El modo de una dummy tiene que ser «nivel» o «separar»")
+        lista.append((alinear(c["valores"], n), c["modo"], list(c.get("niveles") or [])))
+    return lista
+
+
+def imputar(y, quitados, explicativas, metodos, comparar_con=(), grupos=None, modo_dummy="separar", categoricas=None):
     """Imputa la explicada con cada método pedido y mide sus errores.
 
     y: la explicada (None donde le falta). quitados: tramos [desde, hasta] que se le han quitado para probar.
@@ -96,29 +148,57 @@ def imputar(y, quitados, explicativas, metodos, comparar_con=(), grupos=None, mo
     Un método puede devolver la serie completada, o (serie completada, desviación de cada predicción) para dar su
     intervalo del 95 %, o además (…, N series completadas): la imputación múltiple, cuyas métricas de estructura se
     calculan en cada una de las N series y se promedian.
-    grupos: la variable dummy (0, 1 o None en cada punto). Cómo se usa lo dice modo_dummy:
-      "separar": cada método imputa cada grupo por separado (también la interpolación lineal de referencia);
-      "explicativa": los métodos con explicativas (regresión, EM, imputación múltiple) la añaden como una explicativa
-      más, para estimar el cambio de nivel cuando vale 1 (como una dummy de la COVID); los demás no la usan.
-    Las métricas se miden siempre sobre la serie entera.
+    categoricas: las variables dummy, cada una {"valores": número de categoría de cada punto (o None), "modo",
+    "niveles": sus nombres}. Con modo "nivel", los métodos con explicativas (regresión, EM, imputación múltiple)
+    las añaden como explicativas (_efectos): cada categoría con su nivel y la relación con las demás explicativas común
+    a todas (por ejemplo, países apilados en una sola serie, o un salto como el de la COVID); los demás métodos no las
+    usan. Con modo "separar", todos los métodos imputan cada categoría por separado, solo con sus datos (con varias,
+    cada combinación de categorías). grupos y modo_dummy son la forma antigua de pasar una sola dummy de 0 y 1.
+    Las métricas se miden siempre sobre la serie entera, y además por categoría (por_categoria).
     """
     if modo_dummy not in ("separar", "explicativa"):
         raise ErrorDeEntrada("El modo de la dummy tiene que ser «separar» o «explicativa»")
     problema = preparar(y, quitados, explicativas)
     otras = [alinear(serie, problema.n) for serie in comparar_con]
-    dummy = alinear(grupos, problema.n) if grupos is not None else None
-    separar = dummy is not None and modo_dummy == "separar"
-    con_dummy = None                                        # el problema con la dummy como última explicativa
-    if dummy is not None and modo_dummy == "explicativa":
-        con_dummy = Problema(y=problema.y, verdad=problema.verdad, quitado=problema.quitado, objetivo=problema.objetivo,
-                             tramos=problema.tramos, X=np.column_stack([problema.X, dummy]))
+    cats = _categoricas(categoricas, grupos, modo_dummy, problema.n)
+    # «separar»: el grupo de cada punto es su combinación de categorías (sin grupo si le falta alguna)
+    separar = [(c, niveles) for c, modo, niveles in cats if modo == "separar"]
+    grupo_de, nombres = None, None
+    if separar:
+        claves = [None if any(np.isnan(c[i]) for c, _ in separar) else tuple(int(c[i]) for c, _ in separar) for i in range(problema.n)]
+        distintas = sorted({k for k in claves if k is not None})
+        indice = {k: j for j, k in enumerate(distintas)}
+        grupo_de = np.array([np.nan if k is None else indice[k] for k in claves], dtype=float)
+        nombre = lambda k: " · ".join(niv[v] if v < len(niv) else str(v) for v, (_, niv) in zip(k, separar))
+        nombres = {indice[k]: nombre(k) for k in distintas}
+    # «nivel»: las columnas de las categóricas, añadidas a las explicativas de los modelos
+    conocidos = ~np.isnan(problema.y)
+    columnas = [_efectos(c, conocidos) for c, modo, _ in cats if modo == "nivel"]
+    con_niveles = None
+    if columnas and sum(x.shape[1] for x in columnas):
+        con_niveles = Problema(y=problema.y, verdad=problema.verdad, quitado=problema.quitado, objetivo=problema.objetivo,
+                               tramos=problema.tramos, X=np.column_stack([problema.X, *columnas]))
 
-    def aplicar(funcion, parametros, usa_explicativas):
-        if separar:
-            return _por_grupos(funcion, problema, parametros, dummy, usa_explicativas)
-        if con_dummy is not None and usa_explicativas:
-            return _salida(funcion(con_dummy, parametros))
-        return _salida(funcion(problema, parametros))
+    def aplicar(funcion, parametros, usa_explicativas, temporal=False):
+        """temporal: el método necesita la serie en su orden (TEMPORALES): al separar ve la serie entera, no solo sus filas."""
+        base = con_niveles if (con_niveles is not None and usa_explicativas) else problema
+        if grupo_de is not None:
+            return _por_grupos(funcion, base, parametros, grupo_de, usa_explicativas and not temporal, nombres)
+        return _salida(funcion(base, parametros))
+
+    def por_categoria(completa):
+        """El error en los puntos quitados de cada categoría de cada dummy."""
+        salida = []
+        for c, _, niveles in cats:
+            filas = []
+            for v in sorted({int(x) for x in c[~np.isnan(c)]}):
+                medibles = problema.quitado & (c == v) & ~np.isnan(completa)
+                e = completa[medibles] - problema.verdad[medibles]
+                filas.append({"nivel": v, "nombre": niveles[v] if v < len(niveles) else str(v), "n": int(len(e)),
+                              "mae": redondear(np.mean(np.abs(e))) if len(e) else None,
+                              "rmse": redondear(np.sqrt(np.mean(e ** 2))) if len(e) else None})
+            salida.append(filas)
+        return salida
 
     referencia = None
     if not np.all(np.isnan(problema.y)):
@@ -134,21 +214,12 @@ def imputar(y, quitados, explicativas, metodos, comparar_con=(), grupos=None, mo
         nombre, grupo, con_explicativas_, funcion = METODOS[identificador]
         fila = {"metodo": identificador, "nombre": nombre, "grupo": grupo}
         try:
-            completa, desviacion, muestras = aplicar(funcion, pedido.get("parametros") or {}, con_explicativas_)
+            completa, desviacion, muestras = aplicar(funcion, pedido.get("parametros") or {}, con_explicativas_,
+                                                     identificador in TEMPORALES)
         except ErrorDeEntrada as error:
             resultados.append({**fila, "error": str(error)})
             continue
-        metricas, por_tramo, sesgos = evaluar(problema, completa, referencia, desviacion, otras, muestras)
-        intervalo = None
-        if desviacion is not None:
-            intervalo = {"inferior": como_lista(completa - Z_95 * desviacion), "superior": como_lista(completa + Z_95 * desviacion)}
-        resultados.append({
-            **fila, "error": None, "imputado": como_lista(completa), "intervalo": intervalo,
-            "sesgo_correlacion": [redondear(s) for s in sesgos],
-            "sin_imputar": int((problema.objetivo & np.isnan(completa)).sum()),
-            "metricas": {clave: (valor if clave == "n" else redondear(valor)) for clave, valor in metricas.items()},
-            "por_tramo": [{**t, "mae": redondear(t["mae"]), "rmse": redondear(t["rmse"])} for t in por_tramo],
-        })
+        resultados.append({**_resultado(fila, problema, completa, desviacion, muestras, referencia, otras), "por_categoria": por_categoria(completa)})
     return {
         "n": problema.n,
         "a_imputar": int(problema.objetivo.sum()),
@@ -156,63 +227,3 @@ def imputar(y, quitados, explicativas, metodos, comparar_con=(), grupos=None, mo
         "referencia": REFERENCIA,
         "resultados": resultados,
     }
-
-
-# Medidas sin unidades: en el panel se da la media de las unidades (juntar los puntos de países con niveles distintos
-# inflaría el R² y la desviación de lo conocido). El MAE y el RMSE se calculan con todos los puntos juntos.
-MEDIAS_POR_UNIDAD = ("rmse_est", "r2", "d_r", "razon_var", "sesgo_corr", "cobertura", "anchura", "anchura_est", "interval_score")
-
-
-def imputar_panel(unidades, quitados, metodos, grupos=None, modo_dummy="separar"):
-    """Imputa la misma variable en varias unidades (países…), cada una con sus propias explicativas y los mismos tramos
-    quitados, y mide los errores del panel entero.
-
-    unidades: lista de {"nombre", "y", "explicativas": [series], "comparar_con": [series]}. Devuelve
-    {"unidades": [{"nombre", **resultado de imputar}], "panel": [{"metodo", "nombre", "grupo", "error", "metricas"}]}.
-    En "panel": n, MAE y RMSE con los puntos quitados de todas las unidades juntos; la mejora sobre la interpolación
-    lineal, también con todos juntos (1 − RMSE / RMSE de la interpolación); el resto, la media de las unidades donde
-    se puede calcular. Si el método falla en alguna unidad, el panel no tiene métricas y el error dice en cuáles.
-    """
-    if not unidades:
-        raise ErrorDeEntrada("El panel no tiene ninguna unidad")
-    detalle, referencias, reales = [], [], []
-    for u in unidades:
-        r = imputar(u["y"], quitados, u.get("explicativas", []), metodos, u.get("comparar_con", []), grupos, modo_dummy)
-        detalle.append({"nombre": u["nombre"], **r})
-        problema = preparar(u["y"], quitados, [])
-        reales.append(problema)
-        ref = imputar(u["y"], quitados, [], [{"metodo": REFERENCIA}], (), grupos, modo_dummy)["resultados"][0]
-        referencias.append(None if ref["error"] else np.array([np.nan if v is None else v for v in ref["imputado"]], dtype=float))
-
-    def errores(completas):
-        """Las diferencias imputado − real en los puntos quitados de todas las unidades (los que se han imputado)."""
-        juntos = []
-        for problema, completa in zip(reales, completas):
-            medibles = problema.quitado & ~np.isnan(completa)
-            juntos.append(completa[medibles] - problema.verdad[medibles])
-        return np.concatenate(juntos) if juntos else np.array([])
-
-    error_ref = errores(referencias) if all(r is not None for r in referencias) else None
-    panel = []
-    for k, pedido in enumerate(metodos):
-        filas = [d["resultados"][k] for d in detalle]
-        fila = {"metodo": pedido["metodo"], "nombre": filas[0]["nombre"], "grupo": filas[0]["grupo"]}
-        fallos = [f"{d['nombre']}: {f['error']}" for d, f in zip(detalle, filas) if f["error"]]
-        if fallos:
-            panel.append({**fila, "error": " · ".join(fallos), "metricas": None})
-            continue
-        completas = [np.array([np.nan if v is None else v for v in f["imputado"]], dtype=float) for f in filas]
-        e = errores(completas)
-        metricas = {"n": int(len(e)), "mae": None, "rmse": None, "mejora": None}
-        if len(e):
-            metricas["mae"] = redondear(np.mean(np.abs(e)))
-            rmse = float(np.sqrt(np.mean(e ** 2)))
-            metricas["rmse"] = redondear(rmse)
-            if error_ref is not None and len(error_ref):
-                rmse_ref = float(np.sqrt(np.mean(error_ref ** 2)))
-                metricas["mejora"] = redondear(1 - rmse / rmse_ref) if rmse_ref > 0 else None
-        for clave in MEDIAS_POR_UNIDAD:
-            valores = [f["metricas"][clave] for f in filas if f["metricas"].get(clave) is not None]
-            metricas[clave] = redondear(np.mean(valores)) if valores else None
-        panel.append({**fila, "error": None, "metricas": metricas})
-    return {"unidades": detalle, "panel": panel}

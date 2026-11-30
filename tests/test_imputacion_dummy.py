@@ -83,7 +83,7 @@ def test_un_grupo_sin_datos_da_un_error_que_lo_dice():
     y = [1, None, 3, None, 5, None]
     grupos = [0, 1, 0, 1, 0, 1]
     r = imputar(y, [], [], [{"metodo": "media"}], grupos=grupos)["resultados"][0]
-    assert "dummy = 1" in r["error"]
+    assert "grupo «1»" in r["error"]
 
 
 def test_las_metricas_se_miden_en_la_serie_entera():
@@ -148,3 +148,71 @@ def test_la_api_acepta_el_modo():
     r = cliente.post("/api/imputar", json=cuerpo)
     assert r.status_code == 200 and r.json()["resultados"][0]["metricas"]["mae"] == pytest.approx(0, abs=1e-6)
     assert cliente.post("/api/imputar", json={**cuerpo, "modo_dummy": "otro"}).status_code == 422
+
+
+
+# ----- Varias dummy, con categorías (países apilados, trimestres…) -----
+def paises_apilados(n=40, ruido=0.0, semilla=0):
+    """Tres países seguidos en una sola serie: PIB = nivel del país − 2·Paro; la dummy dice de qué país es cada punto."""
+    rng = np.random.default_rng(semilla)
+    niveles = [100, 150, 120]
+    pais = [k for k in range(3) for _ in range(n)]
+    paro = list(10 + 3 * np.sin(np.arange(3 * n) / 4) + rng.normal(scale=0.5, size=3 * n))
+    y = [niveles[k] - 2 * p + rng.normal(scale=ruido) if ruido else niveles[k] - 2 * p for k, p in zip(pais, paro)]
+    return y, paro, pais
+
+
+def test_con_nivel_propio_cada_pais_tiene_su_nivel_y_la_relacion_comun():
+    y, paro, pais = paises_apilados()
+    cat = [{"valores": pais, "modo": "nivel", "niveles": ["España", "Francia", "Italia"]}]
+    con = imputar(y, [(10, 14), (50, 54), (90, 94)], [paro], [{"metodo": "regresion"}], categoricas=cat)["resultados"][0]
+    sin = imputar(y, [(10, 14), (50, 54), (90, 94)], [paro], [{"metodo": "regresion"}])["resultados"][0]
+    assert con["metricas"]["mae"] == pytest.approx(0, abs=1e-3)
+    assert sin["metricas"]["mae"] > 5                        # sin las dummy, un solo nivel para los tres países
+
+
+def test_un_pais_con_pocos_datos_se_apoya_en_los_demas():
+    y, paro, pais = paises_apilados(ruido=0.3, semilla=1)
+    y = [None if (k == 0 and i not in (0, 20, 39)) else v for i, (v, k) in enumerate(zip(y, pais))]   # a España le faltan casi todos
+    cat = [{"valores": pais, "modo": "nivel"}]
+    r = imputar(y, [], [paro], [{"metodo": "regresion"}], categoricas=cat)["resultados"][0]
+    verdad = [100 - 2 * p for p in paro[:40]]
+    error = np.mean([abs(r["imputado"][i] - verdad[i]) for i in range(40) if y[i] is None])
+    assert error < 1
+
+
+def test_separar_imputa_cada_categoria_por_separado():
+    y, _, pais = paises_apilados()
+    y[45] = None                                                    # un hueco en Francia
+    r = imputar(y, [], [], [{"metodo": "media"}], categoricas=[{"valores": pais, "modo": "separar"}])["resultados"][0]
+    francia = [v for v, k in zip(y, pais) if k == 1 and v is not None]
+    assert r["imputado"][45] == pytest.approx(np.mean(francia), abs=1e-3)
+
+
+def test_dos_dummy_a_la_vez_pais_separado_y_un_salto_con_nivel():
+    y, paro, pais = paises_apilados()
+    salto = [1 if (i % 40) >= 20 else 0 for i in range(120)]       # un salto a mitad de cada país
+    y = [v + 30 * s for v, s in zip(y, salto)]
+    cats = [{"valores": pais, "modo": "separar"}, {"valores": salto, "modo": "nivel"}]
+    r = imputar(y, [(25, 29), (65, 69)], [paro], [{"metodo": "regresion"}], categoricas=cats)["resultados"][0]
+    assert r["metricas"]["mae"] == pytest.approx(0, abs=1e-3)
+
+
+def test_el_error_por_categoria():
+    y, paro, pais = paises_apilados()
+    cat = [{"valores": pais, "modo": "nivel", "niveles": ["España", "Francia", "Italia"]}]
+    r = imputar(y, [(10, 14), (50, 59)], [paro], [{"metodo": "media"}], categoricas=cat)["resultados"][0]
+    filas = r["por_categoria"][0]
+    assert [f["nombre"] for f in filas] == ["España", "Francia", "Italia"]
+    assert [f["n"] for f in filas] == [5, 10, 0] and filas[2]["mae"] is None
+
+
+def test_la_api_acepta_varias_dummy():
+    cliente = TestClient(app)
+    y, paro, pais = paises_apilados()
+    cuerpo = {"y": y, "quitados": [[10, 14]], "explicativas": [paro], "metodos": [{"metodo": "regresion"}],
+              "categoricas": [{"valores": pais, "modo": "nivel", "niveles": ["A", "B", "C"]}]}
+    r = cliente.post("/api/imputar", json=cuerpo)
+    assert r.status_code == 200 and r.json()["resultados"][0]["metricas"]["mae"] == pytest.approx(0, abs=1e-3)
+    malo = {**cuerpo, "categoricas": [{"valores": pais, "modo": "otro"}]}
+    assert cliente.post("/api/imputar", json=malo).status_code == 422

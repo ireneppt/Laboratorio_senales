@@ -10,7 +10,7 @@ const PARAMETROS_IMPUTACION_INICIALES = () => ({
   re_semilla: 42,   // regresión estocástica: semilla
   mi_n: 5, mi_iteraciones: 100, mi_semilla: 42, mi_combinar: "media",   // imputación múltiple: N, iteraciones, semilla y cómo se combinan
 });
-const estadoImputacionVacio = () => ({ explicada: { serieId: null, quitados: [] }, dummy: { serieId: null, modo: "explicativa" }, explicativas: [], combinaciones: [{ id: 1, explicativas: null }], metodos: {}, seleccion: null, parametros: PARAMETROS_IMPUTACION_INICIALES() });
+const estadoImputacionVacio = () => ({ explicada: { serieId: null, quitados: [] }, dummies: [], explicativas: [], combinaciones: [{ id: 1, explicativas: null }], metodos: {}, seleccion: null, parametros: PARAMETROS_IMPUTACION_INICIALES() });
 let imputacion = estadoImputacionVacio();
 
 const exp = {
@@ -120,7 +120,6 @@ function montarExplicada() {
     <section class="exp-principal">
       <div class="caja">
         <h3 class="caja-titulo">Variable explicada</h3>
-        <div class="exp-modo-panel" id="exp-modo-panel" hidden></div>
         <div class="campo-soltar" id="exp-campo" aria-live="polite"></div>
         <div class="exp-aviso" id="exp-aviso" hidden></div>
         <div id="exp-trabajo" hidden>
@@ -213,7 +212,7 @@ function pintarLista() {
   const lista = exp.ui.lista;
   lista.replaceChildren();
   const c = colores();
-  for (const grupo of gruposDePanel(seriesNumericas())) {   // las dummy tienen su propia pestaña; en un panel, por unidad
+  for (const grupo of [{ titulo: null, series: seriesNumericas() }]) {   // las dummy tienen su propia pestaña
   if (grupo.titulo) {
     const cab = document.createElement("li");
     cab.className = "exp-cabecera-grupo";
@@ -317,7 +316,6 @@ async function actualizarExplicada() {
   guardarActiva();
   await Promise.all(series.map(asegurarDatos));
   if (token !== exp.token || !exp.ui.campo.isConnected) return;
-  pintarModoPanel();   // en un panel: ¿una serie o una variable en todas las unidades? (64-imputar-panel.js)
   const serie = serieExplicada();
   if (!serie || !serie.datos) {
     imputacion.explicada = estadoImputacionVacio().explicada;

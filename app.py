@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from senales import Anomalias, Ciclos, ErrorDeEntrada, Estacionalidad, Huecos, Ruido, Tendencia, generar_serie
 from senales.componentes import analizar
-from senales.imputacion import imputar, imputar_panel, sugerir_explicativas
+from senales.imputacion import imputar, sugerir_explicativas
 from senales.constantes import (
     MAGNITUD_ALEATORIA, MAX_ANOMALIAS, MAX_CICLOS, MAX_ESTACIONALIDADES, MAX_HUECOS, PHI_AUTOCORRELACION,
 )
@@ -123,29 +123,21 @@ class MetodoPedido(BaseModel):
     parametros: dict = {}  # los propios de cada método (ahora ninguno los usa)
 
 
+class Categorica(BaseModel):
+    valores: list[Annotated[int, Field(ge=0, le=1000)] | None] = Field(max_length=10_000)   # el número de categoría de cada punto
+    modo: Literal["nivel", "separar"]        # nivel: entra en los modelos (nivel propio por categoría); separar: cada una por separado
+    niveles: list[str] = Field(default=[], max_length=1000)                                  # sus nombres
+
+
 class PeticionImputar(BaseModel):
     y: list[float | None] = Field(min_length=3, max_length=10_000)         # la explicada, con None donde le falta
     quitados: list[tuple[int, int]] = Field(default=[], max_length=1000)  # tramos [desde, hasta] que se le han quitado para probar
     explicativas: list[list[float | None]] = Field(default=[], max_length=20)
     metodos: list[MetodoPedido] = Field(min_length=1, max_length=30)   # holgado: hay más de 10 métodos y vendrán más
     comparar_con: list[list[float | None]] = Field(default=[], max_length=20)  # series con las que se mide el sesgo de correlación
-    grupos: list[Literal[0, 1] | None] | None = Field(default=None, max_length=10_000)  # la variable dummy (0, 1 o vacío en cada punto)
-    modo_dummy: Literal["separar", "explicativa"] = "separar"   # separar: cada grupo por separado; explicativa: entra en los modelos
-
-
-class UnidadPanel(BaseModel):
-    nombre: str = Field(max_length=60)
-    y: list[float | None] = Field(min_length=3, max_length=10_000)                    # la variable en esta unidad
-    explicativas: list[list[float | None]] = Field(default=[], max_length=20)        # las suyas (por unidad, generales…)
-    comparar_con: list[list[float | None]] = Field(default=[], max_length=20)
-
-
-class PeticionImputarPanel(BaseModel):
-    unidades: list[UnidadPanel] = Field(min_length=1, max_length=60)
-    quitados: list[tuple[int, int]] = Field(default=[], max_length=1000)  # los mismos tramos en todas las unidades
-    metodos: list[MetodoPedido] = Field(min_length=1, max_length=30)
-    grupos: list[Literal[0, 1] | None] | None = Field(default=None, max_length=10_000)
+    grupos: list[Literal[0, 1] | None] | None = Field(default=None, max_length=10_000)  # forma antigua: una dummy 0/1
     modo_dummy: Literal["separar", "explicativa"] = "separar"
+    categoricas: list[Categorica] | None = Field(default=None, max_length=10)          # las variables dummy, cada una con su modo
 
 
 class PeticionComponentes(BaseModel):
@@ -166,17 +158,8 @@ def post_componentes(peticion: PeticionComponentes):
 def post_imputar(peticion: PeticionImputar):
     """Imputa la explicada con cada método pedido y devuelve lo imputado y sus errores (sobre lo que se quitó)."""
     try:
-        return imputar(peticion.y, peticion.quitados, peticion.explicativas, [m.model_dump() for m in peticion.metodos], peticion.comparar_con, peticion.grupos, peticion.modo_dummy)
-    except ErrorDeEntrada as error:
-        raise HTTPException(422, str(error))
-
-
-@app.post("/api/imputar-panel")
-def post_imputar_panel(peticion: PeticionImputarPanel):
-    """Imputa la misma variable en todas las unidades de un panel y mide los errores de cada unidad y del panel entero."""
-    try:
-        unidades = [u.model_dump() for u in peticion.unidades]
-        return imputar_panel(unidades, peticion.quitados, [m.model_dump() for m in peticion.metodos], peticion.grupos, peticion.modo_dummy)
+        return imputar(peticion.y, peticion.quitados, peticion.explicativas, [m.model_dump() for m in peticion.metodos], peticion.comparar_con, peticion.grupos, peticion.modo_dummy,
+                       [c.model_dump() for c in peticion.categoricas] if peticion.categoricas is not None else None)
     except ErrorDeEntrada as error:
         raise HTTPException(422, str(error))
 

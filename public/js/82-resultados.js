@@ -12,6 +12,7 @@ const FAMILIAS_IMPUTACION = [
   { id: "estacional", titulo: "Estacional", metodos: ["media_estacional"] },
   { id: "interpolacion", titulo: "Interpolación", metodos: ["interpolacion", "polinomica", "pchip", "makima"] },
   { id: "modelos", titulo: "Modelos", metodos: ["regresion", "regresion_estocastica", "em", "imputacion_multiple"] },
+  { id: "kalman", titulo: "Series temporales (Kalman)", metodos: ["kalman", "kalman_explicativas"] },
 ];
 
 // id (el mismo que usa la API), nombre, grupo, si necesita explicativas, y qué hace (texto al pasar el ratón)
@@ -47,6 +48,10 @@ const METODOS_IMPUTACION = [
     ayuda: "Como la spline cúbica (una curva de grado 3 entre cada dos datos), pero eligiendo las pendientes para que la curva no se pase de largo: no sale del rango de sus dos datos vecinos y conserva si sube o baja entre ellos. Es lo que hace pchip en MATLAB. Donde hay un máximo o un mínimo en los datos, la curva se aplana. No recupera un pico escondido dentro de un hueco: solo ve los datos de los lados." },
   { id: "makima", nombre: "Interpolación makima", grupo: "referencia", explicativas: false,
     ayuda: "Como PCHIP, una curva de grado 3 entre cada dos datos, pero con las pendientes de la Akima modificada (la que usa makima en MATLAB): cada pendiente es una media de las de los dos tramos vecinos, que pesa más al que está más de acuerdo con ella. Oscila menos que la spline cúbica y trata mejor los tramos planos que PCHIP, aunque puede pasarse algo de los datos de los lados. No recupera un pico escondido dentro de un hueco: solo ve los datos de los lados." },
+  { id: "kalman", nombre: "Kalman (modelo estructural)", grupo: "explicito", explicativas: false,
+    ayuda: "Ve la serie como la suma de un nivel con su pendiente, una estacionalidad y un ruido, que cambian poco a poco de un punto al siguiente: la tendencia es local (sigue los cambios de rumbo, no es una recta para toda la serie) y la estacionalidad puede ir cambiando. Estima cuánto cambia cada pieza con los datos conocidos (máxima verosimilitud), las recorre con el filtro de Kalman hacia delante y el suavizado hacia atrás, y rellena cada hueco con la suma de las piezas. Recupera los picos estacionales dentro de un hueco y, fuera del primer o el último dato, sigue la tendencia y el ciclo (no repite el valor más cercano). Da el intervalo del 95 %. El periodo es el de la serie (como en la media estacional); sin periodo, solo nivel y pendiente. Es el modelo estructural básico de Harvey, el que usan imputeTS::na_kalman en R y UnobservedComponents en statsmodels; no está en el Handbook de la OCDE y el JRC. Tarda más que los demás (alrededor de un segundo por serie)." },
+  { id: "kalman_explicativas", nombre: "Kalman con explicativas", grupo: "explicito", explicativas: true,
+    ayuda: "Como Kalman, más el efecto de las explicativas (un coeficiente fijo para cada una, como en la regresión): junta en un solo modelo el orden en el tiempo, la estacionalidad y la relación con otras series. Donde a una explicativa le falta el dato, se rellena uniendo con rectas. Da el intervalo del 95 %. No sale en «Modelo conjunto»: necesita cada serie en su orden en el tiempo, y el modelo conjunto apila las unidades una detrás de otra." },
 ];
 const REFERENCIA_IMPUTACION = "interpolacion";
 
@@ -72,7 +77,10 @@ function paletaDeMetodos(c) {
   const ocupado = explicada ? colorDe(explicada, c) : null;
   return ORDEN_COLORES_METODOS.map(([grupo, i]) => c[grupo][i]).filter((color) => color !== ocupado);
 }
-const indiceDeMetodo = (id) => Math.max(0, METODOS_IMPUTACION.findIndex((m) => m.id === id));
+// Hay más métodos que colores: los de Kalman toman el color de uno que nunca sale en su misma ventana (Kalman, en «Sin
+// explicativas», el del EM; Kalman con explicativas, en las ventanas con explicativas, el del siguiente valor)
+const COLOR_COMPARTIDO = { kalman: "em", kalman_explicativas: "siguiente_valor" };
+const indiceDeMetodo = (id) => Math.max(0, METODOS_IMPUTACION.findIndex((m) => m.id === (COLOR_COMPARTIDO[id] || id)));
 const colorDeMetodo = (id, c) => { const paleta = paletaDeMetodos(c); return paleta[indiceDeMetodo(id) % paleta.length]; };
 const explicativasConDatos = () => explicativasElegidas().filter((x) => x.datos);
 // las explicativas de una combinación: las que tiene elegidas (al menos 2) o, si no hay elección, todas
@@ -536,7 +544,10 @@ function subActual() {
 }
 
 // Qué métodos se ven (y se piden) en cada sub-pestaña
-const metodosDeSub = (sub) => (sub.id === "sin" ? idsSinExplicativas() : idsConExplicativas());
+// los métodos que necesitan cada serie en su orden en el tiempo (Kalman) no valen en el modelo conjunto, que apila unidades
+const NO_EN_CONJUNTO = ["kalman_explicativas"];
+const metodosDeSub = (sub) => (sub.id === "sin" ? idsSinExplicativas()
+  : sub.conjunto ? idsConExplicativas().filter((id) => !NO_EN_CONJUNTO.includes(id)) : idsConExplicativas());
 
 // Lo que se pide al servidor para una sub-pestaña: las explicativas que usa y los métodos elegidos de su grupo.
 // En las que usan explicativas se añade siempre la interpolación, como referencia.
@@ -581,7 +592,7 @@ function pedidosDe(ids) {
       const valor = imputacion.parametros[d.clave];
       if (valor !== null && valor !== undefined) parametros[d.api] = valor;
     }
-    if (id === "media_estacional") {
+    if (id === "media_estacional" || id === "kalman" || id === "kalman_explicativas") {   // el periodo de la serie
       const periodo = periodoDeSerie(serieExplicada());
       if (periodo) parametros.periodo = periodo;
     }
@@ -610,41 +621,36 @@ function seccionesAyudaImputacion() {
     entradas: [
       ["Mejor valor", "En las tablas, la mejor cifra de cada columna va en negrita: en unas es la menor (los errores), en otras la mayor (R², mejora) y en otras la más cercana a 1 (razón de varianzas). Cada métrica lo dice en su explicación."],
       ["Pestañas", "«Sin explicativas» usa solo la propia serie. «Solo X» usa una explicativa. «Multivariante» usa varias a la vez. «Comparación» junta en una tabla lo que hayas marcado en las demás."],
-      ["Resumen del procedimiento", "Al final de la pestaña Selección: qué se imputó, qué tramos se quitaron para medir el error, la dummy, las explicativas, los métodos comparados y el elegido, con su error. Se puede copiar o descargar como texto para el informe."],
+      ["Resumen del procedimiento", "Al final de la pestaña Selección: qué se imputó, qué tramos se quitaron para medir el error, las dummy, las explicativas, los métodos comparados y el elegido, con su error. Se puede copiar o descargar como texto para el informe."],
     ],
   }, {
-    id: "i-panel", grupo: "Datos de panel", titulo: "Una variable en todas las unidades",
-    intro: "En un proyecto de panel, arriba de la pestaña 1 se elige qué se imputa: una serie (como siempre; por ejemplo, una variable general explicada con las series de los países) o una variable en todas las unidades a la vez (el PIB de cada país). Las listas de series salen en bloques por unidad.",
+    id: "i-dummy", grupo: "Variables dummy", titulo: "Qué hace",
+    intro: "Una dummy (se crea en la fase Series, pestaña «Dummy») dice a qué categoría pertenece cada punto: antes o después de la COVID, el país de una serie con varios países seguidos, el trimestre… En la pestaña «Variables dummy» se eligen las que se quieran (ninguna, una o varias), y cada una entra en la imputación de una de dos formas. Se imputa siempre una sola serie, la explicada; las dummy solo dicen cómo se agrupan sus puntos. Los errores (MAE, RMSE…) se miden siempre sobre la serie entera, así que se pueden comparar con y sin dummy.",
     entradas: [
-      ["Pestaña 1", "En el modo «variable» se elige la serie de una unidad y se imputa su variable en todas las unidades donde está emparejada (campo «Variable» de la fase Series). «Ver» cambia la unidad que se enseña. Los tramos que quites se quitan en todas las unidades."],
-      ["Pestaña 3", "Subpestañas «Generales» y una por unidad. En «Generales», las series generales que marques las usan todas las unidades. En la de cada unidad, las que marques las usa solo ella: arriba están sus propias series y debajo las de las demás unidades, por si quieres usar alguna. «Copiar esta elección a las demás unidades» pasa a cada una sus propias series de las mismas variables (el Paro de España pasa a ser el Paro de Alemania); las que no tienen pareja en una unidad no se pasan. La tabla de abajo dice qué usa cada unidad."],
-      ["Pestañas 4 y 5", "Subpestañas «Resumen» y una por unidad. En una unidad se ve la pestaña de siempre (en Imputación, con sus ventanas Sin explicativas, Solo X, Multivariante y Comparación) con la serie de esa unidad y sus explicativas; los tramos quitados son los mismos. El «Resumen» de Correlación da la correlación (Pearson) de cada explicativa con la explicada de cada unidad. El «Resumen» de Imputación da el error de todo el panel: MAE y RMSE con los puntos quitados de todas las unidades juntos, la mejora frente a la interpolación lineal de todo el panel, y las demás medidas (R², d_r…) como media de las unidades, porque juntar países con niveles distintos las inflaría; si un método falla en alguna unidad, dice en cuál. Los métodos marcados en el Resumen son los que compara la Selección."],
-      ["Pestaña 6", "Se elige un método para todo el panel (por defecto, el de menor RMSE) y, si quieres, otro en alguna unidad. El panel final rellena lo que de verdad falta en cada unidad. «Descargar CSV» da una columna por unidad; «Guardar como series nuevas» añade una serie en cada unidad, emparejadas como una variable más."],
-      ["Tus parámetros", "Los métodos usan los mismos parámetros (k de las medias móviles, semillas…) que en el modo de una serie."],
-    ],
-  }, {
-    id: "i-dummy", grupo: "Variable dummy", titulo: "Qué hace",
-    intro: "Una serie de 0 y 1 (se crea en la fase Series, pestaña «Dummy») que marca, por ejemplo, desde cuándo cambia la serie, como la COVID. Se elige en la pestaña «Variable dummy», y en «Cómo se usa» se decide de cuál de las dos formas entra en la imputación. Los errores (MAE, RMSE…) se miden siempre sobre la serie entera, así que se pueden comparar con y sin dummy.",
-    entradas: [
-      ["Como explicativa (cambio de nivel)", "El modo por defecto. La dummy entra como una explicativa más, pero solo en los métodos que usan explicativas, y solo en las ventanas «Solo X» y «Multivariante» («Sin explicativas» no tiene modelos). Todos los datos, de antes y de después del cambio, sirven para estimar la relación con las explicativas; la dummy solo añade el salto de nivel."],
-      ["· Regresión", "Ajusta y = a + b·X + c·dummy. El coeficiente c es cuánto sube o baja el nivel cuando la dummy vale 1 (por ejemplo, el salto de la COVID)."],
+      ["Nivel propio", "El modo por defecto. Cada categoría tiene su propio nivel, y la relación con las explicativas se estima con todos los datos juntos. Solo la usan los métodos con explicativas, y solo en las ventanas «Solo X» y «Multivariante» («Sin explicativas» no tiene modelos). Entra como una columna por categoría menos una, en codificación de efectos: cada coeficiente es cuánto se aparta esa categoría del nivel medio de todas."],
+      ["· Regresión", "Ajusta y = a + b·X + el efecto de cada categoría. Con una dummy de 0 y 1 es el salto de nivel (por ejemplo, el de la COVID); con países, la diferencia de nivel de cada país."],
       ["· Regresión estocástica", "Lo mismo, más su ruido aleatorio."],
-      ["· EM e imputación múltiple", "La añaden a las columnas con las que estiman medias y covarianzas. Funciona, pero es una aproximación: suponen una normal conjunta, y una dummy no lo es."],
-      ["· Media, mediana, interpolaciones, medias móviles, estacional", "No cambian nada: no usan explicativas."],
-      ["Separar por grupos", "Todos los métodos imputan los puntos con dummy = 0 usando solo los datos con 0, y los de dummy = 1 usando solo los datos con 1."],
-      ["· Media y mediana", "La media de antes rellena los huecos de antes, y la de después, los de después."],
-      ["· Interpolaciones y medias móviles", "No cruzan el cambio: un hueco justo después de la COVID no se rellena uniendo con datos de antes. Ven la serie entera sin los datos del otro grupo, así que miden las distancias (y el periodo, en la media estacional) en el tiempo real."],
-      ["· Regresión, EM e imputación múltiple", "Un modelo distinto antes y después, ajustado solo con las filas de su grupo: puede cambiar el nivel y también la relación con las explicativas. Necesita bastantes datos a cada lado."],
-      ["Cuál usar", "En un caso tipo COVID con explicativas, «Como explicativa»: es lo habitual, aprovecha todos los datos y solo estima el salto. Sin explicativas, o si crees que después del cambio también cambió la relación con ellas, «Separar»."],
-      ["¿Ayuda la dummy?", "Compara la tabla de resultados con «Sin dummy» y con la dummy elegida: si baja el error en los tramos quitados alrededor del cambio, aporta. La pestaña de resultados dice arriba qué dummy y qué modo se están usando, y la Selección imputa la serie final con ellos."],
+      ["· EM e imputación múltiple", "Añaden esas columnas a las que usan para estimar medias y covarianzas. Funciona, pero es una aproximación: suponen una normal conjunta, y una dummy no lo es."],
+      ["· Kalman con explicativas", "Las añade como regresoras: estima el nivel de cada categoría junto con la tendencia y la estacionalidad."],
+      ["· Media, mediana, interpolaciones, medias móviles, estacional, Kalman", "No cambian nada: no usan explicativas."],
+      ["· Una categoría sin datos", "Si una categoría no tiene ningún dato conocido de la explicada, no se puede estimar su nivel: toma el nivel medio de las demás."],
+      ["Separar", "Todos los métodos imputan cada categoría por separado, solo con sus propios datos: los puntos de España con los datos de España, los de Francia con los de Francia…"],
+      ["· Media y mediana", "Cada categoría se rellena con su media o su mediana."],
+      ["· Interpolaciones y medias móviles", "No cruzan de una categoría a otra: un hueco al principio de Francia no se rellena uniendo con el último dato de España. Ven la serie entera sin los datos de las otras categorías, así que miden las distancias (y el periodo, en la media estacional) en el tiempo real."],
+      ["· Regresión, EM e imputación múltiple", "Un modelo distinto en cada categoría, ajustado solo con sus filas: puede cambiar el nivel y también la relación con las explicativas. Necesita bastantes datos en cada una."],
+      ["· Kalman (con o sin explicativas)", "Un modelo distinto en cada categoría, como las interpolaciones: ve la serie entera en su orden, sin los datos de las demás. Necesita bastantes datos en cada una (al menos dos ciclos para la estacionalidad)."],
+      ["Varias dummy", "Las de «Nivel propio» suman sus columnas a los modelos. Las de «Separar» se combinan: cada combinación de categorías es un grupo (por ejemplo, España antes de la COVID, España después, Francia antes…). Se pueden mezclar: separar por país y dar a la COVID su nivel propio dentro de cada país."],
+      ["Cuál usar", "Con explicativas, «Nivel propio»: aprovecha todos los datos y solo estima la diferencia de nivel, así que sirve también para categorías con pocos datos. Sin explicativas, o si crees que la relación con ellas cambia de una categoría a otra, «Separar» (con suficientes datos en cada categoría)."],
+      ["¿Ayuda la dummy?", "Compara los resultados sin dummy y con ella: si baja el error, aporta. Debajo de la tabla, «Error por categoría» da el error de cada método en los puntos quitados de cada categoría, para ver si alguno falla más en una (un país con pocos datos, por ejemplo). La pestaña de resultados dice arriba qué dummy y qué modos se están usando, y la Selección imputa la serie final con ellos."],
     ],
   }, {
-    id: "i-dummy-pestana", grupo: "Variable dummy", titulo: "Comprobaciones y pruebas",
+    id: "i-dummy-pestana", grupo: "Variables dummy", titulo: "Comprobaciones y pruebas",
+    intro: "Cada dummy elegida tiene su caja, con su modo, sus comprobaciones, una tabla por categoría, unas pruebas y una gráfica de la explicada coloreada por categoría.",
     entradas: [
-      ["Comprobación", "Avisa si la dummy no tiene los mismos puntos que la explicada; si le faltan valores (esos puntos no son de ningún grupo y se quedan sin imputar; «Rellenar con el valor anterior» los completa); si solo tiene unos o solo ceros; en «Como explicativa», si en los datos conocidos de la explicada siempre vale lo mismo (el modelo no puede estimar el salto y la ignora) o si no hay explicativas elegidas; y en «Separar», si un grupo tiene que imputar con menos de 5 datos conocidos."],
-      ["Grupos", "Para cada grupo: cuántos puntos tiene, cuántos datos conocidos de la explicada, cuántos quitaste para probar y cuántos le faltaban."],
-      ["¿Cambia la explicada entre grupos?", "La media de cada grupo y la diferencia (1 − 0), con su intervalo del 95 % de Welch (no supone varianzas iguales). Si el intervalo no incluye el 0, la explicada es distinta en cada grupo. Es orientativo: en una serie temporal los puntos seguidos no son independientes, y si la serie tiene tendencia la diferencia mezcla la tendencia con el salto (el salto puro lo estima la regresión con la dummy)."],
-      ["¿Faltan más datos en un grupo?", "Chi-cuadrado de la tabla «falta o no» × «dummy 1 o 0», con los datos que de verdad le faltan a la explicada (no los que quitaste para probar). Con p < 0,05, que falte un dato depende de la dummy. Si algún valor esperado de la tabla es menor que 5, la prueba es poco fiable."],
+      ["Comprobación", "Avisa si la dummy no tiene los mismos puntos que la explicada; si hay puntos sin categoría (no son de ningún grupo y se quedan sin imputar; «Rellenar con la anterior» les pone la categoría del punto de antes); si todos son de la misma categoría; en «Nivel propio», si una categoría no tiene datos conocidos o no hay explicativas elegidas; y en «Separar», si una categoría tiene que imputar con menos de 5 datos conocidos."],
+      ["Categorías", "Para cada categoría: cuántos puntos tiene, cuántos datos conocidos de la explicada, cuántos quitaste para probar, cuántos le faltaban, su media y su desviación."],
+      ["¿Cambia la explicada entre categorías?", "Con dos categorías, la diferencia de medias con su intervalo del 95 % de Welch (no supone varianzas iguales): si el intervalo no incluye el 0, la explicada es distinta en cada una. Con más de dos, el ANOVA: con p < 0,05, al menos una categoría tiene otra media. Es orientativo: en una serie temporal los puntos seguidos no son independientes, y si la serie tiene tendencia la diferencia la mezcla con el cambio de nivel."],
+      ["¿Faltan más datos en una categoría?", "Chi-cuadrado de la tabla «falta o no» × categoría, con los datos que de verdad le faltan a la explicada (no los que quitaste para probar). Con p < 0,05, que falte un dato depende de la categoría. Si algún valor esperado de la tabla es menor que 5, la prueba es poco fiable."],
     ],
   }];
   for (const b of BLOQUES_METRICAS) {
@@ -660,7 +666,7 @@ function seccionesAyudaImputacion() {
     entradas: [
       ["Candidatos", "Los métodos que marcaste en «Imputación y resultados», cada uno con su error al validar. Está marcado por defecto el de menor error; la etiqueta «mejor estructura» señala el que mejor conserva cómo varía la serie."],
       ["Serie final", "Los datos reales, con los huecos que ya tenía la serie rellenados con el método elegido. Los tramos que quitaste para probar vuelven a su valor real: solo se imputa lo que de verdad faltaba."],
-      ["Fiabilidad", "Si el método da intervalo (regresión y EM), se dibuja y va en el CSV. La regresión estocástica y la imputación múltiple no dan intervalo."],
+      ["Fiabilidad", "Si el método da intervalo (regresión, EM y los dos Kalman), se dibuja y va en el CSV. La regresión estocástica y la imputación múltiple no dan intervalo."],
       ["Descargar CSV", "Los puntos, si cada uno está imputado y su intervalo del 95 % si lo hay."],
       ["Guardar como serie nueva", "Añade la serie final como una serie más del proyecto (fase 1), para usarla en las fases siguientes."],
     ],
@@ -745,6 +751,10 @@ function montarResultados() {
             <summary>Error por tramo</summary>
             <div class="exp-tramos-cuerpo" id="res-tramos"></div>
           </details>
+          <details class="exp-tramos" id="res-detalle-cat" open hidden>
+            <summary>Error por categoría</summary>
+            <div class="exp-tramos-cuerpo" id="res-categorias"></div>
+          </details>
         </div>
        </section>
       </div>
@@ -754,7 +764,7 @@ function montarResultados() {
     raiz, metodos: q("#res-metodos"), ayudaLateral: q("#res-ayuda-lateral"), falta: q("#res-falta"), faltaTexto: q("#res-falta-texto"), faltaIr: q("#res-falta-ir"),
     trabajo: q("#res-trabajo"), subpestanas: q("#res-subpestanas"), combinaciones: q("#res-combinaciones"), avisoCombinacion: q("#res-aviso-combinacion"), explicativas: q("#res-explicativas"), sugerencia: q("#res-sugerencia"), multiCaja: q("#res-multi-caja"), modoManual: q("#res-modo-manual"), modoExhaustiva: q("#res-modo-exhaustiva"), info: q("#res-info"), bloques: q("#res-bloques"), estado: q("#res-estado"),
     vistaComp: q("#res-vista-comp"), medida: q("#res-medida"), tablaComp: q("#res-tabla-comp"), graficaRanking: q("#res-grafica-ranking"), graficaComp: q("#res-grafica-comp"),
-    vistaConjunto: q("#res-vista-conjunto"), tabla: q("#res-tabla"), grafica: q("#res-grafica"), detalle: q("#res-detalle"), tramos: q("#res-tramos"),
+    vistaConjunto: q("#res-vista-conjunto"), tabla: q("#res-tabla"), grafica: q("#res-grafica"), detalle: q("#res-detalle"), tramos: q("#res-tramos"), detalleCat: q("#res-detalle-cat"), categorias: q("#res-categorias"),
   };
   // el ranking, por cualquier métrica que tenga un "mejor", agrupadas por bloque
   for (const bloque of BLOQUES_METRICAS) {
@@ -1165,7 +1175,7 @@ function ejecutarImputacion() {
 async function pedirConjunto(spec, obj, signal) {
   if (!spec.ids.length) return { vacio: true };
   const ids = spec.referencia && !spec.ids.includes(spec.referencia) ? [...spec.ids, spec.referencia] : spec.ids;
-  const texto = JSON.stringify({ y: obj.y, quitados: tramosQuitados(), explicativas: spec.series.map((x) => x.datos.y), metodos: pedidosDe(ids), comparar_con: explicativasConDatos().map((x) => x.datos.y), grupos: gruposDeDummy(obj.n), modo_dummy: modoDummy() });
+  const texto = JSON.stringify({ y: obj.y, quitados: tramosQuitados(), explicativas: spec.series.map((x) => x.datos.y), metodos: pedidosDe(ids), comparar_con: explicativasConDatos().map((x) => x.datos.y), categoricas: categoricasParaPeticion(obj.n) });
   const clave = huellaTexto(texto);
   if (resImp.cache.has(clave)) return resImp.cache.get(clave);
   const respuesta = await fetch("/api/imputar", { method: "POST", headers: { "Content-Type": "application/json" }, body: texto, signal });
@@ -1198,9 +1208,7 @@ async function pedirImputacion() {
   }
   const aImputar = obj.aImputar;
   const quitados = obj.y.filter((v, i) => obj.quitado[i] && v !== null).length;   // los quitados que tienen valor real
-  const conDummy = !dummyElegida() ? "" : modoDummy() === "separar"
-    ? `Con la dummy «${nombreDe(dummyElegida())}»: cada grupo se imputa por separado. `
-    : `Con la dummy «${nombreDe(dummyElegida())}» como explicativa en la regresión, el EM y la imputación múltiple. `;
+  const conDummy = dummiesElegidas().length ? `Con ${dummiesElegidas().length === 1 ? "la dummy" : "las dummy"} ${describirDummies()}. ` : "";
   u.info.textContent = conDummy + (aImputar === 0
     ? "Todavía no hay nada que imputar: quita tramos a la explicada en la pestaña 1, o usa una serie con datos faltantes."
     : (quitados > 0
@@ -1275,6 +1283,7 @@ function pintarResultados(obj) {
   pintarTablaResultados(filas, obj);
   pintarGraficaResultados(filas, obj);
   pintarTramosResultados(filas);
+  pintarCategoriasResultados(filas);
 }
 
 // Una fila por método elegido (y la referencia, si se añade): lo que devolvió el servidor
@@ -1580,6 +1589,50 @@ function pintarTramosResultados(filas) {
     });
   });
   cont.append(rejilla);
+}
+
+// Con dummy elegidas: el error (MAE) de cada método en los puntos quitados de cada categoría, una tabla por dummy
+// (una fila por categoría y una columna por método). Sirve para ver si un método falla más en unas categorías que en
+// otras (por ejemplo, en un país con pocos datos).
+function pintarCategoriasResultados(filas) {
+  const cont = resImp.ui.categorias;
+  cont.replaceChildren();
+  const validas = filas.filter((f) => !f.error && Array.isArray(f.por_categoria) && f.por_categoria.length);
+  resImp.ui.detalleCat.hidden = !validas.length;
+  if (!validas.length) return;
+  const nombres = dummiesElegidas().map((d) => nombreDe(d.serie));
+  const cabecera = (texto, ayuda = "") => { const d = document.createElement("div"); d.className = "cab"; d.textContent = texto; if (ayuda) d.title = ayuda; return d; };
+  validas[0].por_categoria.forEach((cats, j) => {
+    const titulo = document.createElement("p");
+    titulo.className = "res-cat-titulo";
+    titulo.textContent = nombres[j] || `Dummy ${j + 1}`;
+    const rejilla = document.createElement("div");
+    rejilla.className = "res-tabla res-tramos-tabla";
+    rejilla.style.gridTemplateColumns = `minmax(130px, 1fr) repeat(${validas.length}, minmax(110px, 1fr))`;
+    rejilla.append(cabecera("Categoría", "Cuántos de sus puntos quitados se miden"));
+    for (const f of validas) rejilla.append(cabecera(f.nombre, "Error absoluto medio del método en los puntos quitados de esa categoría. Al pasar el ratón por un valor, también sale el RMSE."));
+    cats.forEach((cat, k) => {
+      const nombre = document.createElement("div");
+      nombre.className = "nombre-tramo";
+      nombre.textContent = cat.nombre;
+      const largo = document.createElement("small");
+      largo.textContent = `${cat.n} ${cat.n === 1 ? "punto medido" : "puntos medidos"}`;
+      nombre.append(largo);
+      rejilla.append(nombre);
+      const maes = validas.map((f) => (f.por_categoria[j] && f.por_categoria[j][k] ? f.por_categoria[j][k].mae : null));
+      const conValor = maes.filter((v) => v !== null);
+      const minimo = Math.min(...conValor);
+      validas.forEach((f, i) => {
+        const d = document.createElement("div");
+        const dato = (f.por_categoria[j] && f.por_categoria[j][k]) || { mae: null, rmse: null, n: 0 };
+        d.className = "valor" + (maes[i] !== null && maes[i] === minimo && conValor.length > 1 ? " mejor" : "");
+        d.textContent = numeroResultado(dato.mae);
+        d.title = dato.mae === null ? "No quitaste ningún punto con valor real de esta categoría" : `RMSE ${numeroResultado(dato.rmse)} · ${dato.n} ${dato.n === 1 ? "punto medido" : "puntos medidos"}`;
+        rejilla.append(d);
+      });
+    });
+    cont.append(titulo, rejilla);
+  });
 }
 
 // ----- Comparación: lo marcado en todas las ventanas, en una sola tabla -----

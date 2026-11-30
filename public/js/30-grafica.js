@@ -35,11 +35,18 @@ function resumen(e, anomaliasAplicadas, faltantes) {
   return partes.join("  ·  ");
 }
 
+// El eje de las dummy: una marca por categoría (con su nombre si se ve una sola dummy), con algo de margen
+function ejeDeDummies(visibles) {
+  const k = Math.max(2, ...visibles.map((s) => (s.niveles || NIVELES_BINARIOS).length));
+  const una = visibles.length === 1 ? visibles[0].niveles || NIVELES_BINARIOS : null;
+  const marcas = Array.from({ length: k }, (_, i) => i);
+  return { range: [-0.2, k - 1 + 0.2], autorange: false, tickvals: marcas, ticktext: marcas.map((i) => (una ? una[i] : String(i))) };
+}
+
 function pintar() {
   const c = colores();
-  const deVariable = esVistaVariable(vista);   // en un panel: una variable en todas las unidades
-  if (vista !== "todas" && !deVariable && !series.some((s) => s.id === vista)) vista = null;   // la serie que se veía ya no existe
-  const todas = vista === "todas" || deVariable;
+  if (vista !== "todas" && !series.some((s) => s.id === vista)) vista = null;   // la serie que se veía ya no existe
+  const todas = vista === "todas";
   const visibles = seriesDeVista().filter((s) => s.datos);
   const dummies = claseSeries === "dummy";
 
@@ -47,16 +54,17 @@ function pintar() {
   let hayTendencia = false;
   let hayOcultos = false;
   const bandas = []; // zonas sin dato, sombreadas (solo en la vista de una serie)
-  for (const [indice, s] of visibles.entries()) {
-    // comparando unidades, todas son la misma variable (mismo color): cada unidad con un color distinto
-    const color = deVariable ? (indice < N_COLORES ? c.series[indice] : colorInicial(indice)) : colorDe(s, c);
+  for (const s of visibles) {
+    const color = colorDe(s, c);
     const { x, y } = s.datos;
     // Con varias series el tooltip lleva el nombre de la traza; en una sola sobra.
     const etiqueta = todas ? "%{fullData.name}" : "";
     trazas.push({
       x, y, type: "scatter", mode: "lines", name: nombreDe(s),
       line: { color, width: 2, shape: esDummy(s) ? "hv" : "linear" },   // una dummy, en escalones
-      hovertemplate: `<b>%{y:${esDummy(s) ? "" : ".1f"}}</b>  ·  punto %{x}<extra>${etiqueta}</extra>`,
+      // una dummy enseña el nombre de su categoría
+      customdata: esDummy(s) ? y.map((v) => (v === null ? null : (s.niveles || NIVELES_BINARIOS)[v])) : undefined,
+      hovertemplate: esDummy(s) ? `<b>%{customdata}</b>  ·  punto %{x}<extra>${etiqueta}</extra>` : `<b>%{y:.1f}</b>  ·  punto %{x}<extra>${etiqueta}</extra>`,
     });
     // Datos faltantes: zona sombreada y, si se pide, el valor que tenían (línea de puntos).
     if (!todas && s.datos.huecos && s.datos.huecos.length > 0) {
@@ -101,10 +109,6 @@ function pintar() {
   if (vista === null) {
     titulo.textContent = dummies ? "Variables dummy" : "";
     resumenEl.textContent = "";
-  } else if (deVariable) {
-    const v = panel && panel.variables.find((x) => `var:${x.id}` === vista);
-    titulo.textContent = v ? `${v.nombre} en cada ${nombreUnidadMinuscula()}` : "";
-    resumenEl.textContent = `${visibles.length} ${visibles.length === 1 ? "unidad" : "unidades"} superpuestas`;
   } else if (todas) {
     titulo.textContent = dummies ? "Todas las dummy" : "Todas las series";
     resumenEl.textContent = `${visibles.length} ${dummies ? "dummy" : "series"} superpuestas`;
@@ -141,7 +145,7 @@ function pintar() {
     },
     // las dummy, siempre con el eje de 0 a 1 (con un margen) y solo esas dos marcas
     yaxis: { ...eje("Valor"), showline: false, automargin: false, ...ejeY,
-      ...(dummies ? { range: [EJE_DUMMY.yMin, EJE_DUMMY.yMax], autorange: false, tickvals: [0, 1] } : {}) },
+      ...(dummies ? ejeDeDummies(visibles) : {}) },
     hovermode: enDibujo ? false : todas ? "x unified" : "x",
     hoverlabel: { bgcolor: c.surface, bordercolor: c.axis, font: { color: c.ink, family: c.fuente, size: 13 } },
     // Con una sola serie la leyenda sobra, salvo que haya que distinguir la serie de su tendencia.
@@ -249,10 +253,9 @@ function csvDeSeries(lista) {
   return "\ufeff" + filas.join("\r\n") + "\r\n";
 }
 
-// Las series que enseña la gráfica: una, todas las de la vista, o (en un panel) una variable en todas las unidades
+// Las series que enseña la gráfica: una, o todas las de la vista
 function seriesDeVista() {
   if (vista === "todas") return seriesEnVista();
-  if (esVistaVariable(vista)) return series.filter((s) => `var:${s.variable}` === vista);
   return series.filter((x) => x.id === vista);
 }
 
@@ -270,7 +273,7 @@ botonDescargar.addEventListener("click", () => {
 function pintarBotonDescargar() {
   const lista = seriesParaDescargar();
   botonDescargar.disabled = lista.length === 0;
-  botonDescargar.title = vista === "todas" || esVistaVariable(vista)
+  botonDescargar.title = vista === "todas"
     ? "Descarga los puntos de todas las series en un archivo CSV (se abre en Excel)"
     : "Descarga los puntos de esta serie en un archivo CSV (se abre en Excel)";
 }

@@ -79,7 +79,7 @@ function eleccionEfectiva(filas) {
 // Imputa con el método elegido SIN quitar nada: lo que falta de verdad
 async function calcularFinal(fila, obj, signal) {
   const pedido = pedidosDe([fila.metodo])[0];
-  const cuerpo = JSON.stringify({ y: obj.y, quitados: [], explicativas: (fila.ventana.series || []).map((x) => x.datos.y), metodos: [pedido], comparar_con: [], grupos: gruposDeDummy(obj.n), modo_dummy: modoDummy() });
+  const cuerpo = JSON.stringify({ y: obj.y, quitados: [], explicativas: (fila.ventana.series || []).map((x) => x.datos.y), metodos: [pedido], comparar_con: [], categoricas: categoricasParaPeticion(obj.n) });
   const respuesta = await fetch("/api/imputar", { method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo, signal });
   const datos = await respuesta.json();
   if (!respuesta.ok) throw new Error(typeof datos.detail === "string" ? datos.detail : "El servidor no ha podido imputar con estos datos.");
@@ -273,8 +273,19 @@ function pintarFinal(obj) {
   const trazas = [];
   if (f.intervalo) {
     const rodear = (valores) => valores.map((v, i) => (v !== null ? v : [i - 1, i + 1].some((j) => j >= 0 && j < n && y[j] === null && valores[j] !== null) ? final[i] : null));
-    trazas.push({ x, y: rodear(f.intervalo.superior), type: "scatter", mode: "lines", line: { width: 0 }, hoverinfo: "skip", showlegend: false });
-    trazas.push({ x, y: rodear(f.intervalo.inferior), type: "scatter", mode: "lines", line: { width: 0 }, fill: "tonexty", fillcolor: colorMetodo + "33", hoverinfo: "skip", name: "Intervalo del 95 %" });
+    // una zona por cada tramo seguido (si se rellenara entre dos líneas con huecos, Plotly uniría los tramos por encima)
+    const sup = rodear(f.intervalo.superior), inf = rodear(f.intervalo.inferior);
+    let primera = true;
+    for (let i = 0; i < n; i++) {
+      if (sup[i] === null || inf[i] === null) continue;
+      let j = i;
+      while (j + 1 < n && sup[j + 1] !== null && inf[j + 1] !== null) j++;
+      const xs = x.slice(i, j + 1);
+      trazas.push({ x: [...xs, ...[...xs].reverse()], y: [...sup.slice(i, j + 1), ...inf.slice(i, j + 1).reverse()], type: "scatter", mode: "lines",
+        line: { width: 0 }, fill: "toself", fillcolor: colorMetodo + "33", hoverinfo: "skip", name: "Intervalo del 95 %", legendgroup: "intervalo", showlegend: primera });
+      primera = false;
+      i = j;
+    }
   }
   trazas.push({ x, y, type: "scatter", mode: "lines", name: `${nombreDe(obj.serie)} (conocido)`, line: { color: colorDe(obj.serie, c), width: 2 }, hovertemplate: "<b>%{y:.2f}</b>  ·  punto %{x}<extra>conocido</extra>" });
   trazas.push({ x, y: imputadoTraza, type: "scatter", mode: "lines+markers", name: `Imputado (${nombreMetodo})`, line: { color: colorMetodo, width: 2 }, marker: { size: 4 }, hovertemplate: "<b>%{y:.2f}</b>  ·  punto %{x}<extra>imputado</extra>" });

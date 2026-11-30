@@ -46,8 +46,8 @@ const PESTANAS_IMPUTACION = [
     contenido: [],
   },
   {
-    id: "dummy", titulo: "Variable dummy",
-    descripcion: "Una serie de 0 y 1 que marca, por ejemplo, desde cuándo cambia la serie (como la COVID). Puede entrar en los modelos como explicativa o separar la imputación en dos grupos.",
+    id: "dummy", titulo: "Variables dummy",
+    descripcion: "Series que dicen a qué categoría pertenece cada punto: antes o después de la COVID, el país, el trimestre… Cada una puede dar a cada categoría su propio nivel en los modelos, o separar la imputación por categorías.",
     contenido: [],
   },
   {
@@ -84,10 +84,7 @@ function renderImputacion() {
   if (cor.ui.grafica) { try { Plotly.purge(cor.ui.grafica); } catch { /* ya no está en pantalla */ } }
   if (resImp.ui.grafica) { try { Plotly.purge(resImp.ui.grafica); } catch { /* ya no está en pantalla */ } }
   if (sel.ui.grafica) { try { Plotly.purge(sel.ui.grafica); } catch { /* ya no está en pantalla */ } }
-  if (dum.ui.grafica) { try { Plotly.purge(dum.ui.grafica); } catch { /* ya no está en pantalla */ } }
-  for (const g of [pan.ui.grafica, pan.sel.ui.grafica]) if (g) { try { Plotly.purge(g); } catch { /* ya no está en pantalla */ } }
-  pan.ui = {};
-  pan.sel.ui = {};
+  for (const g of dum.ui.graficas || []) { try { Plotly.purge(g); } catch { /* ya no está en pantalla */ } }
   exp.ui = {};
   dum.ui = {};
   expl.ui = {};
@@ -144,19 +141,10 @@ function renderImputacion() {
     contenedor.append(titulo, descripcion, montarExplicada(), nav);
     panel.append(contenedor);
     actualizarExplicada();
-  } else if ((pestana.id === "resultados" || pestana.id === "correlacion") && enModoVariable()) {   // un panel: «Resumen» y una por unidad
-    const { nodo, actualizar } = montarPestanaPorUnidades(pestana.id);
-    contenedor.append(titulo, descripcion, nodo, nav);
-    panel.append(contenedor);
-    actualizar();
   } else if (pestana.id === "resultados") {
     contenedor.append(titulo, descripcion, montarResultados(), nav);
     panel.append(contenedor);
     actualizarResultados();
-  } else if (pestana.id === "seleccion" && enModoVariable()) {
-    contenedor.append(titulo, descripcion, montarSeleccionPanel(), montarResumenProcedimiento(), nav);
-    panel.append(contenedor);
-    actualizarSeleccionPanel();
   } else if (pestana.id === "seleccion") {
     contenedor.append(titulo, descripcion, montarSeleccion(), montarResumenProcedimiento(), nav);
     panel.append(contenedor);
@@ -169,10 +157,6 @@ function renderImputacion() {
     contenedor.append(titulo, descripcion, montarDummy(), nav);
     panel.append(contenedor);
     actualizarDummy();
-  } else if (pestana.id === "explicativas" && enModoVariable()) {
-    contenedor.append(titulo, descripcion, montarReglasPanel(), nav);
-    panel.append(contenedor);
-    actualizarReglasPanel();
   } else if (pestana.id === "explicativas") {
     contenedor.append(titulo, descripcion, montarExplicativas(), nav);
     panel.append(contenedor);
