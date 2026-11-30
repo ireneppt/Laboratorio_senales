@@ -16,3 +16,6 @@ comprobacion/*_aleatorios.pdf
 comprobacion/*_kalman.pdf
 resultados/*parcial.jsonl
 comprobacion/escenarios/*.csv
+comprobacion/escenarios_*/*.csv
+resultados/piloto_*
+resultados/ampliado/por_serie.csv

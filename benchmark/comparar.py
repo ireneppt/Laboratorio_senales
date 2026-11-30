@@ -46,6 +46,7 @@ from senales.imputacion.metricas import d_r_de_willmott, mae, razon_varianzas, r
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rivales  # noqa: E402  (las librerías externas solo se cargan al usar sus rivales o escenarios)
+import conjuntos  # noqa: E402  (los conjuntos ampliados: --conjunto)
 
 CARPETA = os.path.dirname(os.path.abspath(__file__))
 DATOS = os.path.join(CARPETA, "datos")
@@ -128,16 +129,74 @@ GRUPOS = {"puntos sueltos": ["puntos_al_azar", "puntos_mar", "puntos_mnar_bajos"
           "PyGrinder": list(rivales.ESCENARIOS_PYGRINDER)}
 
 
+@functools.lru_cache(maxsize=None)
+def escenarios_de(conjunto):
+    """Los escenarios de un conjunto ampliado (conjuntos.CONFIG), con los mismos nombres en todas las frecuencias:
+    puntos sueltos (MCAR, MAR, MNAR), tres bloques (corto, medio y largo) y los tramos fijos de fechas."""
+    if conjunto == "mensual":
+        return ESCENARIOS
+    c = conjuntos.CONFIG[conjunto]
+    margen = c["margen"]
+
+    def puntos(rng, y, pesos=None):
+        n = len(y)
+        candidatos = np.array([i for i in range(margen, n - margen) if not np.isnan(y[i])])
+        cuantos = min(max(1, int(round(PROPORCION * n))), len(candidatos) - 1)
+        if cuantos < 1:
+            return []
+        prob = None if pesos is None else pesos[candidatos] / pesos[candidatos].sum()
+        elegidos = np.sort(rng.choice(candidatos, size=cuantos, replace=False, p=prob))
+        return [(int(i), int(i)) for i in elegidos]
+
+    def bloque(largo):
+        def escenario(rng, series, fechas, explicada):
+            y = series[explicada]
+            n = len(y)
+            inicios = [i for i in range(margen, n - margen - largo + 1) if not np.isnan(y[i:i + largo]).any()]
+            if not inicios:
+                return []
+            desde = int(rng.choice(inicios))
+            return [(desde, desde + largo - 1)]
+        return escenario
+
+    def fijo(desde, hasta):
+        def escenario(rng, series, fechas, explicada):
+            if desde not in fechas or hasta not in fechas:
+                return []
+            return [(fechas.index(desde), fechas.index(hasta))]
+        return escenario
+
+    def mar(rng, series, fechas, explicada):
+        """Más probable que falte cuando otra variable (el paro o, si no, la primera explicativa) está alta."""
+        otras = [v for v in series if v != explicada]
+        guia = "paro" if "paro" in otras else otras[0]
+        return puntos(rng, series[explicada], np.exp(1.5 * _estandarizar(series[guia])))
+
+    corto, medio, largo = c["bloques"]
+    salida = {
+        "puntos_al_azar": (lambda rng, s, f, e: puntos(rng, s[e]), True, "MCAR: un 10 % de puntos sueltos, al azar"),
+        "puntos_mar": (mar, True, "MAR: un 10 % de puntos sueltos, más probable cuando otra variable está alta"),
+        "puntos_mnar_bajos": (lambda rng, s, f, e: puntos(rng, s[e], np.exp(-1.5 * _estandarizar(s[e]))), True,
+                              "MNAR: un 10 % de puntos sueltos, más probable cuando la propia serie está baja"),
+        "bloque_corto": (bloque(corto), True, f"un bloque de {corto} puntos seguidos"),
+        "bloque_medio": (bloque(medio), True, f"un bloque de {medio} puntos seguidos"),
+        "bloque_largo": (bloque(largo), True, f"un bloque de {largo} puntos seguidos"),
+    }
+    for nombre, (desde, hasta) in c["fijos"].items():
+        salida[nombre] = (fijo(desde, hasta), False, f"de {desde} a {hasta}")
+    return salida
+
+
 # ---------------------------------------------------------------- métodos
 
-def pedidos_de_la_herramienta(semilla):
+def pedidos_de_la_herramienta(semilla, periodo=PERIODO):
     """Todos los métodos de la herramienta, con sus parámetros por defecto. La media estacional y Kalman reciben el
     periodo de la serie (como en la pantalla); los aleatorios cambian de semilla en cada repetición."""
     pedidos = []
     for metodo in METODOS:
         parametros = {}
         if metodo in ("media_estacional", "kalman", "kalman_explicativas"):
-            parametros = {"periodo": PERIODO}
+            parametros = {"periodo": periodo} if periodo else {}
         elif metodo in ("regresion_estocastica", "imputacion_multiple"):
             parametros = {"semilla": semilla}
         pedidos.append({"metodo": metodo, "parametros": parametros})
@@ -190,7 +249,8 @@ def _metricas(real, imputado, conocidos):
             "d_r": d_r_de_willmott(real, imputado), "razon_var": razon_varianzas(real, imputado)}
 
 
-def una_repeticion(series, explicada, tramos, semilla, familias=("kalman",), modelos=(), herramienta=True):
+def una_repeticion(series, explicada, tramos, semilla, familias=("kalman",), modelos=(), herramienta=True,
+                   periodo=PERIODO):
     y = series[explicada]
     explicativas = [series[c] for c in series if c != explicada]
     quitado = np.zeros(len(y), dtype=bool)
@@ -205,7 +265,7 @@ def una_repeticion(series, explicada, tramos, semilla, familias=("kalman",), mod
     if herramienta:
         salida = imputar([None if np.isnan(v) else float(v) for v in y], tramos,
                          [[None if np.isnan(v) else float(v) for v in x] for x in explicativas],
-                         pedidos_de_la_herramienta(semilla))
+                         pedidos_de_la_herramienta(semilla, periodo))
     for r in salida["resultados"]:
         fila = {"metodo": r["metodo"], "nombre": r["nombre"], "origen": "herramienta", "error": r["error"]}
         if not r["error"]:
@@ -233,16 +293,29 @@ def una_repeticion(series, explicada, tramos, semilla, familias=("kalman",), mod
     return filas
 
 
-def tarea(pais, explicada, escenario, rep, familias=("kalman",), modelos=(), herramienta=True):
+def tarea(pais, explicada, escenario, rep, familias=("kalman",), modelos=(), herramienta=True, conjunto="mensual"):
     """Una repetición de un escenario en una serie (se ejecuta en un proceso aparte). Con --por-modelo, cada modelo
-    externo es una tarea aparte (herramienta=False) sobre los mismos huecos: misma semilla, mismos tramos."""
-    fechas, series = cargar(pais)
-    funcion = ESCENARIOS[escenario][0]
+    externo es una tarea aparte (herramienta=False) sobre los mismos huecos: misma semilla, mismos tramos. Con un
+    conjunto ampliado, `pais` es la unidad (país o estación) y las explicativas las elige conjuntos.explicativas_de."""
+    periodo = PERIODO
+    if conjunto == "mensual":
+        fechas, series = cargar(pais)
+    else:
+        fechas, todas = conjuntos.cargar(conjunto, pais)
+        series = {explicada: todas[explicada],
+                  **{c: todas[c] for c in conjuntos.explicativas_de(conjunto, todas, explicada)}}
+        periodo = conjuntos.CONFIG[conjunto]["periodo"]
+    funcion = escenarios_de(conjunto)[escenario][0]
     rng = np.random.default_rng([2026, rep])                 # misma semilla = mismos huecos en cada ejecución
     tramos = funcion(rng, series, fechas, explicada)
+    y = series[explicada]
+    if not any((~np.isnan(y[a:b + 1])).any() for a, b in tramos):
+        return []                                            # el escenario no cabe en esta serie (p. ej. sin datos ahí)
     quitados = ";".join(f"{fechas[a]}..{fechas[b]}" for a, b in tramos)
-    return [{"pais": pais, "explicada": explicada, "escenario": escenario, "repeticion": rep, "quitados": quitados, **fila}
-            for fila in una_repeticion(series, explicada, tramos, rep, familias, modelos, herramienta)]
+    extra = {} if conjunto == "mensual" else {"conjunto": conjunto}
+    return [{**extra, "pais": pais, "explicada": explicada, "escenario": escenario, "repeticion": rep,
+             "quitados": quitados, **fila}
+            for fila in una_repeticion(series, explicada, tramos, rep, familias, modelos, herramienta, periodo)]
 
 
 # ---------------------------------------------------------------- resumen
@@ -331,10 +404,14 @@ def _todos(familia):
 
 def main():
     argumentos = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    argumentos.add_argument("--paises", nargs="*", choices=PAISES, default=["ES"])
+    argumentos.add_argument("--paises", nargs="*", default=["ES"])
+    argumentos.add_argument("--conjunto", default="mensual", choices=["mensual", *conjuntos.CONFIG],
+                            help="mensual = los 6 países de siempre; los demás, los de conjuntos.py")
+    argumentos.add_argument("--max-series", type=int, default=0,
+                            help="con --conjunto: como mucho estas series (muestra fija, repartida entre variables)")
     argumentos.add_argument("--explicadas", nargs="*", default=["comercio_minorista"])
     argumentos.add_argument("--repeticiones", type=int, default=30)
-    argumentos.add_argument("--escenarios", nargs="*", choices=list(ESCENARIOS), default=PROPIOS)
+    argumentos.add_argument("--escenarios", nargs="*", default=None)
     argumentos.add_argument("--pygrinder", action="store_true", help="añade los escenarios de PyGrinder")
     argumentos.add_argument("--todo", action="store_true", help="todos los países y explicadas, 20 repeticiones")
     argumentos.add_argument("--rivales", nargs="*", choices=["kalman", "hyperimpute", "pypots"], default=["kalman"],
@@ -348,6 +425,9 @@ def main():
     argumentos.add_argument("--trabajos", type=int, default=max(1, (os.cpu_count() or 2) // 2),
                             help="procesos en paralelo (por defecto, la mitad de los núcleos lógicos: los físicos)")
     opciones = argumentos.parse_args()
+    catalogo_escenarios = escenarios_de(opciones.conjunto)
+    if opciones.escenarios is None:
+        opciones.escenarios = PROPIOS if opciones.conjunto == "mensual" else list(catalogo_escenarios)
     if opciones.todo:
         opciones.paises, opciones.explicadas, opciones.repeticiones = PAISES, EXPLICADAS, 20
     if opciones.pygrinder:
@@ -355,27 +435,47 @@ def main():
     familias = () if opciones.sin_rivales else tuple(opciones.rivales)
     prefijo = f"{opciones.etiqueta}_" if opciones.etiqueta else ""
 
+    if opciones.conjunto == "mensual":
+        pares = [(pais, explicada) for pais in opciones.paises for explicada in opciones.explicadas]
+    else:
+        pares = [(u, e) for u in conjuntos.unidades(opciones.conjunto) for e in conjuntos.explicadas(opciones.conjunto, u)]
+        if opciones.max_series and len(pares) > opciones.max_series:
+            # muestra fija y repartida: se barajan las unidades de cada variable y se van tomando por turnos
+            por_variable = {}
+            for u, e in pares:
+                por_variable.setdefault(e, []).append((u, e))
+            azar = np.random.default_rng(2026)
+            colas = []
+            for _, lista in sorted(por_variable.items()):
+                orden = azar.permutation(len(lista))
+                colas.append([lista[i] for i in orden])
+            pares = []
+            while len(pares) < opciones.max_series and any(colas):
+                for cola in colas:
+                    if cola and len(pares) < opciones.max_series:
+                        pares.append(cola.pop(0))
     bases = [(pais, explicada, escenario, rep)
-             for pais in opciones.paises for explicada in opciones.explicadas for escenario in opciones.escenarios
-             for rep in range(opciones.repeticiones if ESCENARIOS[escenario][1] else 1)]
+             for pais, explicada in pares for escenario in opciones.escenarios
+             for rep in range(opciones.repeticiones if catalogo_escenarios[escenario][1] else 1)]
     if not opciones.por_modelo:
         modelos = tuple(m for m in opciones.modelos if m not in opciones.excluir)
         if opciones.excluir and not modelos:                 # sin lista: todos los de la familia menos los excluidos
             modelos = tuple(m for f in familias for m in _todos(f) if m not in opciones.excluir)
-        tareas = [(*b, familias, modelos, True) for b in bases]
+        tareas = [(*b, familias, modelos, True, opciones.conjunto) for b in bases]
     else:
         externos = [(f, m) for f in familias if f != "kalman" for m in (
             [m for m in opciones.modelos if m in _todos(f)] or _todos(f)) if m not in opciones.excluir]
         lentos = {m: i for i, m in enumerate(LENTOS)}       # los lentos primero: así no quedan solos al final
         externos.sort(key=lambda fm: lentos.get(fm[1], len(LENTOS)))
-        tareas = [(*b, (f,), (m,), False) for f, m in externos for b in bases]
-        tareas += [(*b, ("kalman",) if "kalman" in familias else (), (), True) for b in bases]
+        tareas = [(*b, (f,), (m,), False, opciones.conjunto) for f, m in externos for b in bases]
+        tareas += [(*b, ("kalman",) if "kalman" in familias else (), (), True, opciones.conjunto) for b in bases]
     # Cada tarea terminada se guarda en el momento en <etiqueta>_parcial.jsonl (una línea por tarea). Si el cálculo se
     # corta (se apaga o se suspende el ordenador), al relanzar el MISMO comando se leen las ya hechas y solo se calculan
     # las que faltan.
     parcial = os.path.join(RESULTADOS, f"{prefijo}parcial.jsonl")
     os.makedirs(RESULTADOS, exist_ok=True)
-    clave = lambda t: json.dumps([t[0], t[1], t[2], t[3], list(t[4]), list(t[5]), t[6]])
+    clave = lambda t: json.dumps([t[0], t[1], t[2], t[3], list(t[4]), list(t[5]), t[6]]
+                                 + ([] if t[7] == "mensual" else [t[7]]))
     detalle, hechas_antes = [], set()
     if os.path.exists(parcial):
         with open(parcial, encoding="utf-8") as f:
@@ -400,12 +500,14 @@ def main():
             guardado.flush()
             if hechas % max(1, len(pendientes) // 20) == 0 or hechas == len(pendientes):
                 print(f"   {hechas:5d} / {len(pendientes)}  ({time.time() - inicio:5.0f} s)", flush=True)
-    orden_escenarios = list(ESCENARIOS)
+    orden_escenarios = list(catalogo_escenarios)
     detalle.sort(key=lambda f: (f["pais"], f["explicada"], orden_escenarios.index(f["escenario"]), f["repeticion"]))
 
     guardar(f"{prefijo}detalle.csv", detalle)
     guardar(f"{prefijo}resumen.csv", _resumir(detalle, ["pais", "explicada", "escenario"]))
     guardar(f"{prefijo}resumen_global.csv", _resumir(detalle, ["escenario"]))
+    if opciones.conjunto != "mensual":
+        guardar(f"{prefijo}resumen_variable.csv", _resumir(detalle, ["explicada", "escenario"]))
     imprimir_global(detalle)
     print(f"\nGuardado en {RESULTADOS}")
 

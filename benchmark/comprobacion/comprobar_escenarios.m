@@ -31,7 +31,8 @@ for c = 1:height(casos)
     e = entrada(entrada.caso == caso, :);
     p = programa(programa.caso == caso, :);
     y = e.con_huecos;
-    X = [e.x1, e.x2, e.x3, e.x4];
+    X = e{:, startsWith(e.Properties.VariableNames, "x")};   % las explicativas (x1, x2...); NaN donde no hay
+    X = X(:, any(~isnan(X), 1));
     mia = imputar_matlab(y, X, casos.periodo(c));
     quitados = p.t;                                         % los puntos quitados (los que se miden)
     real = p.original;
@@ -147,6 +148,11 @@ function mia = imputar_matlab(y, X, periodo)
     end
 
     % media estacional: se quita una recta ajustada a lo conocido, media de los conocidos del mismo momento del ciclo
+    % (en las series anuales no hay periodo y la herramienta no la calcula)
+    if periodo < 2
+        mia.media_estacional = nan(size(y));
+        return
+    end
     recta = polyfit(t(~hueco), y(~hueco), 1);
     tendencia = polyval(recta, t);
     resto = y - tendencia;

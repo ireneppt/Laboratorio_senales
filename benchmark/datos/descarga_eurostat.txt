@@ -1,0 +1,115 @@
+mensual_ue AT: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue BE: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue BG: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue CY: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue CZ: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue DE: comercio_minorista=240 produccion_industrial=240 paro=216 precios_ipca=240 confianza_consumidor=240
+mensual_ue DK: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue EE: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue EL: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue ES: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue FI: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue FR: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue HR: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=236
+mensual_ue HU: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue IE: comercio_minorista=48 produccion_industrial=108 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue IT: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=239
+mensual_ue LT: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue LU: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue LV: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue MT: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue NL: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue PL: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue PT: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue RO: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue SE: comercio_minorista=24 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue SI: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue SK: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa AT: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa BE: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa BG: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa CY: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa CZ: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa DE: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa DK: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa EE: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa EL: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa ES: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa FI: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa FR: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa HR: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=236
+mensual_ue_sa HU: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa IE: comercio_minorista=49 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa IT: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=239
+mensual_ue_sa LT: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa LU: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa LV: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa MT: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa NL: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa PL: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa PT: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa RO: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa SE: comercio_minorista=24 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa SI: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+mensual_ue_sa SK: comercio_minorista=240 produccion_industrial=240 paro=240 precios_ipca=240 confianza_consumidor=240
+trimestral_ue AT: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue BE: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue BG: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue CY: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue CZ: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue DE: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue DK: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue EE: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue EL: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue ES: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue FI: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue FR: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=88
+trimestral_ue HR: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue HU: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue IE: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue IT: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue LT: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue LU: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue LV: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue MT: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue NL: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue PL: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue PT: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue RO: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue SE: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=80
+trimestral_ue SI: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue SK: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa AT: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa BE: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa BG: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa CY: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa CZ: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=0 paro=64
+trimestral_ue_sa DE: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa DK: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa EE: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa EL: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=0 paro=64
+trimestral_ue_sa ES: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa FI: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa FR: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=0 paro=88
+trimestral_ue_sa HR: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa HU: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa IE: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa IT: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa LT: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa LU: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa LV: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa MT: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=0 paro=64
+trimestral_ue_sa NL: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa PL: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=0 paro=64
+trimestral_ue_sa PT: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=0 paro=64
+trimestral_ue_sa RO: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa SE: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=80
+trimestral_ue_sa SI: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+trimestral_ue_sa SK: pib=100 consumo_hogares=100 inversion=100 exportaciones=100 empleo=100 paro=64
+mensual_ue: 27 unidades, 78 series a imputar
+trimestral_ue: 27 unidades, 137 series a imputar
+anual: 60 unidades, 1136 series a imputar
+anual_corta: 60 unidades, 1270 series a imputar
+diaria: 8 unidades, 24 series a imputar
+mensual_ue_sa: 27 unidades, 79 series a imputar
+trimestral_ue_sa: 27 unidades, 131 series a imputar
