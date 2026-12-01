@@ -432,6 +432,84 @@ def introduccion(inf):
     ])
 
 
+def ejemplo_cambio_tendencia():
+    """Una serie que sube +2 por paso hasta 120 y luego baja −2, con 5 datos quitados en la cima, imputada con el mismo
+    Kalman que la herramienta (statsmodels, nivel y pendiente), solo hacia delante, en línea recta y con spline."""
+    import warnings
+    from scipy.interpolate import CubicSpline
+    from statsmodels.tsa.statespace.structural import UnobservedComponents
+    rng = np.random.default_rng(1)
+    real = np.r_[np.arange(100, 121, 2.0), 120 - np.arange(1, 12) * 2.0] + rng.normal(0, 0.3, 22)
+    y = real.copy()
+    hueco = np.arange(9, 14)
+    y[hueco] = np.nan
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        modelo = UnobservedComponents(y, "local linear trend").fit(disp=0)
+    t = np.arange(len(y))
+    ok = ~np.isnan(y)
+    return {"t": t, "real": real, "y": y, "hueco": hueco,
+            "kalman": modelo.smoothed_state[0][hueco], "delante": modelo.predicted_state[0][hueco],
+            "lineal": np.interp(hueco, t[ok], y[ok]),
+            "spline": CubicSpline(t[ok], y[ok], bc_type="natural")(hueco),
+            "pendientes": modelo.smoothed_state[1][[7, 15]]}
+
+
+def kalman_cambio_tendencia(inf):
+    e = ejemplo_cambio_tendencia()
+    inf.titulo("Cómo imputa Kalman un cambio de tendencia", 2)
+    inf.parrafo("Kalman ve la serie como dos piezas que va siguiendo dato a dato: el nivel (dónde está la serie ahora, "
+                "p. ej. 116) y la pendiente (cuánto sube o baja en cada paso, p. ej. +2). Con estacionalidad hay una "
+                "tercera pieza, el patrón de cada mes; con explicativas, también lo que dicen las otras series. Recorre "
+                "la serie dos veces:")
+    inf.numerada([
+        "Hacia delante (filtro). Al llegar al hueco no hay datos, así que sigue con la última pendiente: 116, 118, "
+        "120, 122… Si se quedara aquí, seguiría subiendo para siempre.",
+        "Hacia atrás (suavizado). Ahora usa los datos de después del hueco: ve que al otro lado la serie está más baja "
+        "y bajando, y corrige el tramo del medio para que encaje con los dos lados.",
+    ])
+    inf.parrafo(f"Ejemplo: una serie sube +2 por paso hasta 120 y luego baja −2; se quitan los 5 datos de la cima. "
+                f"Kalman estima que antes subía {num(e['pendientes'][0])} por paso y después baja "
+                f"{num(e['pendientes'][1])}, y une las dos pendientes con una curva que sube, se aplana y baja.")
+
+    def dibujar(fig, caja):
+        ax = ejes_en(fig, caja, izq=0.08, abajo=0.14)
+        t, h = e["t"], e["hueco"]
+        ax.plot(t, e["real"], color="#bbbbbb", lw=1, ls="--", label="Real (lo que se quitó, en gris)")
+        ax.plot(t, e["y"], "o-", color="#1a1a1a", ms=3, lw=1, label="Datos conocidos")
+        unir = lambda v: (np.r_[h[0] - 1, h, h[-1] + 1], np.r_[e["y"][h[0] - 1], v, e["y"][h[-1] + 1]])  # noqa: E731
+        ax.plot(*unir(e["kalman"]), "o-", color=AZUL, ms=3.5, lw=1.6, label="Kalman")
+        ax.plot(*unir(e["lineal"]), "s-", color=GRIS, ms=3, lw=1.2, label="Interpolación lineal")
+        ax.plot(np.r_[h[0] - 1, h], np.r_[e["y"][h[0] - 1], e["delante"]], "^:", color=NARANJA, ms=3, lw=1.2,
+                label="Kalman solo hacia delante")
+        ax.axvspan(h[0] - 0.5, h[-1] + 0.5, color="#f6d5d5", alpha=0.5, lw=0)
+        ax.set_xlabel("Paso (p. ej. mes)", fontsize=7)
+        ax.tick_params(labelsize=6.5)
+        ax.legend(fontsize=6.5, frameon=False, loc="lower center", ncol=3)
+        limpiar(ax)
+    inf.grafico(0.27, dibujar)
+    filas = [[n] + [num(v, 1) for v in e[k]] for n, k in [("Real", "real"), ("Kalman", "kalman"),
+                                                         ("Kalman solo hacia delante", "delante"),
+                                                         ("Interpolación lineal", "lineal"), ("Spline cúbica", "spline")]]
+    filas[0] = ["Real"] + [num(v, 1) for v in e["real"][e["hueco"]]]
+    inf.tabla(["", "Hueco 1", "2", "3", "4", "5"], filas, anchos=[0.3] + [0.14] * 5, tam=7, negrita_col0=True)
+    err = lambda k: np.max(np.abs(e[k] - e["real"][e["hueco"]]))  # noqa: E731
+    inf.vinetas([
+        f"Kalman dibuja la cima: se equivoca como mucho {num(err('kalman'), 1)} puntos, en el pico.",
+        f"La interpolación lineal traza una recta de un lado a otro y se come la cima: falla hasta "
+        f"{num(err('lineal'), 1)} puntos.",
+        f"Solo hacia delante, Kalman no sabría que hubo un giro y seguiría subiendo (hasta {num(e['delante'][-1], 1)}). "
+        "El paso hacia atrás es la clave.",
+        "Lo que no puede: saber cuándo exactamente giró. Reparte el giro de forma suave a lo largo del hueco; si en la "
+        "realidad fue de golpe, lo suaviza (por eso en el pico se queda corto). Y si el shock empieza y acaba dentro del "
+        "hueco (el confinamiento de 2020), los datos de ambos lados no lo delatan: ahí solo ayudan las explicativas.",
+        "En un hueco corto como este la spline cúbica da casi lo mismo (suavizar con una pendiente que cambia poco a "
+        "poco se parece mucho a una spline). La diferencia sale en huecos largos con datos reales: la spline pasa "
+        "exactamente por cada dato, ruido incluido, y prolonga el tirón del borde (2,87 en la crisis de 2008); Kalman "
+        "separa el ruido de la tendencia y añade la estacionalidad (0,44).",
+    ], tam=8.3)
+
+
 def resumen(inf, d):
     inf.titulo("1. Resumen: la tabla de decisión")
     inf.parrafo("El mejor método depende sobre todo de una cosa: si la serie tiene estacionalidad. Con estacionalidad "
@@ -915,6 +993,7 @@ def main():
         ic.datos(inf, dm)
         ic.escenarios(inf, dm)
         ic.metodos(inf)
+        kalman_cambio_tendencia(inf)
         ic.comprobacion1(inf)
         ic.comprobacion2(inf, dm)
         ic.comprobacion3(inf, dm)
