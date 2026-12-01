@@ -996,14 +996,18 @@ def comprobacion_externa(inf, d):
             v = c[n]["matlab"]["max_dif"].get(m, np.nan)
             casos = c[n]["matlab"]["comparados"].get(m, 0)
             fila.append("no aplica" if casos == 0 else f"{num(float(v), 5)} ({casos})")
-        r = [c[n]["r"]["max_dif"].get(m, np.nan) for n in c]
-        fila.append("—" if all(np.isnan(x) for x in r) else num(float(np.nanmax(r)), 5))
+        for n in c:
+            v = c[n]["r"]["max_dif"].get(m, np.nan)
+            casos = c[n]["r"]["comparados"].get(m, 0)
+            fila.append("—" if np.isnan(v) and casos == 0 else f"{num(float(v), 5)} ({casos})")
         filas.append(fila)
-    inf.tabla(["Método", "MATLAB mensual", "MATLAB trimestral", "MATLAB anual", "R (las 3)"], filas,
-              anchos=[0.28, 0.18, 0.18, 0.18, 0.18], tam=6.8)
+    inf.tabla(["Método", "MATLAB\nmensual", "MATLAB\ntrimestral", "MATLAB\nanual", "R\nmensual", "R\ntrimestral",
+               "R\nanual"], filas, anchos=[0.22] + [0.13] * 6, tam=6.4)
     inf.nota("Mayor diferencia entre MATLAB (o R) y la herramienta en todos los casos (entre paréntesis, cuántos casos se "
-             "compararon). 0,00005 es el redondeo a 4 decimales. El EM solo se compara cuando las explicativas están "
-             "completas (entonces es una regresión), y la media estacional no aplica en las anuales.")
+             "compararon). 0,00005 es el redondeo a 4 decimales; 0,00000, que dan exactamente lo mismo (pasa en los "
+             "métodos que copian un dato, cuando los datos tienen pocos decimales). «—»: R no tiene ese método ya hecho "
+             "(solo se comparan los 6 que tiene). El EM solo se compara cuando las explicativas están completas "
+             "(entonces es una regresión), y la media estacional no aplica en las anuales.")
     inf.titulo("Kalman: la herramienta frente a R", 3)
     inf.parrafo("Cada punto es un caso: su error con R y con la herramienta. Si caen sobre la diagonal, aciertan lo "
                 "mismo; por debajo, acierta más la herramienta. En trimestral y anual caen sobre la diagonal; en "
