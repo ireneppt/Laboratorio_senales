@@ -317,7 +317,69 @@ def portada(inf):
     inf.parrafo("Para cada conjunto, el error de cada método en cada escenario; y cómo repetirlo todo.", 8.8, sangria=0.02)
 
 
-def introduccion(inf):
+def tablas_resumen(inf, d, dm):
+    """Las dos tablas resumen: qué funciona en cada escenario mensual (con HyperImpute y PyPOTS) y en cada tipo de datos
+    y de hueco (con HyperImpute)."""
+    g = dm["global"]
+    pp = dm["pp_global"]
+    inf.titulo("Tabla resumen 1. Series mensuales: el mejor método en cada escenario", 3)
+    inf.parrafo("Primera prueba: 18 series mensuales de Eurostat (comercio minorista, producción industrial y paro de 6 "
+                "países), 14 escenarios. Error medio (0 = perfecto). En verde, el mejor de la fila; PyPOTS solo se "
+                "probó en 2 escenarios (en 6 series).", 8.2)
+    filas, colores = [], []
+    for e in ic.ESCENARIOS:
+        sub = g[g.escenario == e].set_index("metodo").rmse_est
+        herr = sub[[m for m in sub.index if not m.startswith("hi_")]]
+        sin_k = herr[[m for m in herr.index if not m.startswith("kalman")]]
+        hi = sub[[m for m in sub.index if m.startswith("hi_")]]
+        celdas = [(herr.idxmin(), herr.min()), (sin_k.idxmin(), sin_k.min()), (hi.idxmin(), hi.min())]
+        p = pp[(pp.escenario == e) & pp.metodo.str.startswith("pp_")]
+        celdas.append((p.loc[p.rmse_est.idxmin(), "metodo"], p.rmse_est.min()) if len(p) else (None, np.nan))
+        mejor = min(v for _, v in celdas if not np.isnan(v))
+        filas.append([ic.LARGO[e]] + [f"{nombre(m).replace('HyperImpute: ', '').replace('PyPOTS: ', '')} "
+                                      f"({num(v)})" if m else "no probado" for m, v in celdas])
+        colores.append(["white"] + [VERDE if (not np.isnan(v) and v == mejor) else "white" for _, v in celdas])
+    inf.tabla(["Escenario", "Mejor de la herramienta", "Mejor de la herramienta sin Kalman", "Mejor de HyperImpute",
+               "Mejor de PyPOTS"], filas, anchos=[0.28, 0.19, 0.19, 0.17, 0.17], colores=colores, tam=6.3,
+              negrita_col0=True, alineacion=["left", "center", "center", "center", "center"])
+    inf.nota("En PyPOTS, los escenarios probados fueron meses sueltos al azar y bloque de 6 meses; en el resto, «no "
+             "probado». Los nombres de HyperImpute y PyPOTS son sus modelos (p. ej. sklearn_missforest, FreTS).")
+    inf.titulo("Tabla resumen 2. Todos los tipos de datos: el mejor método y HyperImpute", 3)
+    inf.parrafo("Banco ampliado: 7 tipos de datos × 4 tipos de hueco. El mejor método de la herramienta, su error y su "
+                "seguridad (en todas las series); y, donde se probó, HyperImpute (missforest) frente al mejor de la "
+                "herramienta en las mismas series. PyPOTS no se probó aquí (no mejoró a Kalman en la primera prueba).",
+                8.2)
+    filas, colores = [], []
+    for conj in CONJUNTOS:
+        for grupo in GRUPOS:
+            f = fila_decision(d, conj, grupo)
+            r = ranking(d, conj, grupo, "con HyperImpute")
+            if len(r):
+                hi = r[r.metodo.str.startswith("hi_")].error_medio.iat[0]
+                herr = r[~r.metodo.str.startswith("hi_")].iloc[0]
+                seg_hi = r[r.metodo.str.startswith("hi_")].seguridad_frente_al_mejor.iat[0]
+                if hi < herr.error_medio:
+                    quien, color = "HyperImpute (empate)" if seg_hi == "—" else "HyperImpute", AMARILLO
+                    quien = "Empate" if fila_decision(d, conj, grupo, "con HyperImpute").seguridad == "empate" else quien
+                else:
+                    quien, color = ("Herramienta" if seg_hi != "empate" else "Empate"), (VERDE if seg_hi != "empate"
+                                                                                       else GRIS_F)
+                hi_txt, herr_txt = num(hi), f"{nombre(herr.metodo)} ({num(herr.error_medio)})"
+            else:
+                quien, color, hi_txt, herr_txt = "no probado", "white", "—", "—"
+            filas.append([CORTO[conj] if grupo == GRUPOS[0] else "", GRUPO_CORTO[grupo],
+                          f"{nombre(f.recomendado)} ({num(f.error)})", TEXTO_SEG[f.seguridad], hi_txt, herr_txt, quien])
+            colores.append(["white", "white", COLOR_SEG[f.seguridad], COLOR_SEG[f.seguridad], "white", "white", color])
+    inf.tabla(["Tipo de datos", "Hueco", "Mejor de la herramienta (error)", "Seguridad", "HyperImpute",
+               "Herramienta en las mismas series", "¿Quién gana?"], filas,
+              anchos=[0.13, 0.13, 0.2, 0.11, 0.09, 0.2, 0.14], colores=colores, tam=5.9, negrita_col0=True,
+              alineacion=["left", "left", "center", "center", "center", "center", "center"])
+    inf.nota("«¿Quién gana?»: Herramienta = su mejor método tiene menos error que HyperImpute y la diferencia no es "
+             "casualidad; Empate = la diferencia podría ser casualidad. HyperImpute solo se probó en mensual, trimestral, "
+             "anual (300 series) y diaria.")
+
+
+def introduccion(inf, d=None, dm=None):
     Informe.titulo(inf, "0. Introducción: qué se ha hecho y qué es cada cosa")   # sin numerar: va antes del 1
     inf.titulo("Para qué es este informe", 2)
     inf.parrafo("La herramienta de imputación del Laboratorio de señales rellena los datos que faltan en una serie "
@@ -490,6 +552,9 @@ def introduccion(inf):
         ["MATLAB, R, imputeTS", "Programas de cálculo independientes de la herramienta, usados para comprobar que da lo "
          "mismo. imputeTS es el paquete de R que tiene Kalman para imputar.", "—"],
     ], anchos=[0.2, 0.52, 0.28], tam=6.2, negrita_col0=True, alineacion=["left", "left", "left"])
+    if d is not None:
+        inf.titulo("Tablas resumen: qué funciona en cada caso, frente a HyperImpute y PyPOTS", 2)
+        tablas_resumen(inf, d, dm)
     inf.titulo("Cómo leer el informe", 2)
     inf.vinetas([
         "Si solo hay tiempo para una página: el apartado 1, la tabla de decisión.",
@@ -1119,7 +1184,7 @@ def main():
     with PdfPages(SALIDA) as pdf:
         inf = InformeNumerado(pdf)
         portada(inf)
-        introduccion(inf)
+        introduccion(inf, d, dm)
         inf.parte("Parte I\nQué método usar con cada tipo de datos",
                   "7 conjuntos de datos reales (mensuales, trimestrales, anuales y diarios, con y sin desestacionalizar), "
                   "19 métodos de la herramienta y HyperImpute, más de 120.000 casos. Para cada tipo de datos y de hueco, "

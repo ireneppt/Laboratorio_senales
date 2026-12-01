@@ -994,6 +994,12 @@ def comprobacion3(inf, d):
 def precision(inf, d):
     g = d["global"]
     inf.titulo("10. Precisión con datos reales: la herramienta frente a HyperImpute")
+    inf.parrafo("Qué datos se imputan: 18 series mensuales reales de Eurostat, de 2005-01 a 2024-12 (240 meses): el "
+                "comercio minorista, la producción industrial y el paro de España, Alemania, Francia, Italia, Portugal y "
+                "Países Bajos (6 países × 3 variables). Para imputar cada una se usan como explicativas las otras 4 "
+                "variables de su país (las otras 2 explicadas, los precios y la confianza del consumidor). Por ejemplo, "
+                "en el comercio minorista de España se quitan meses que sí se conocen y se imputan con la producción "
+                "industrial, el paro, los precios y la confianza de España.", 8.5, negrita=True)
     inf.parrafo("18 series × 14 escenarios × 5 repeticiones en los escenarios al azar: 972 tareas, cada una imputada con "
                 "los 19 métodos de la herramienta y los 14 de HyperImpute. Kalman de la herramienta es el mejor; luego "
                 "vienen los métodos sencillos de vecinos y la media estacional, y después lo mejor de HyperImpute.")
@@ -1019,7 +1025,10 @@ def por_escenario(inf, d):
     series = d["series"]
     inf.titulo("11. Escenario a escenario: qué gana y por qué")
     inf.parrafo("Una página por escenario: cómo son los huecos, el error de los 33 métodos (los 19 de la herramienta y los "
-                "14 de HyperImpute) y por qué gana el que gana. Cifras: RMSE estandarizado medio en las 18 series.")
+                "14 de HyperImpute) y por qué gana el que gana. Cifras: RMSE estandarizado medio en las 18 series "
+                "(comercio minorista, producción industrial y paro de España, Alemania, Francia, Italia, Portugal y "
+                "Países Bajos; Eurostat, mensuales, 2005-2024). El dibujo de los huecos es siempre el del comercio "
+                "minorista de España.")
     for e in ESCENARIOS:
         inf.nueva()
         inf.titulo(f"{LARGO[e]}", 2)
@@ -1047,7 +1056,8 @@ def por_serie(inf, d):
     inf.titulo("12. Por tipo de serie")
     inf.parrafo("El tipo de serie importa tanto como el tipo de hueco. En el paro, una serie suave, las interpolaciones "
                 "quedan cerca de Kalman. En el comercio y la producción, con estacionalidad, solo la media estacional "
-                "se le acerca, y aun así con el doble de error.")
+                "se le acerca, y aun así con el doble de error. Cada variable junta sus 6 series, una por país (España, "
+                "Alemania, Francia, Italia, Portugal y Países Bajos).")
     for ex, t in SERIES.items():
         sub = s[s.explicada == ex].groupby(["metodo"]).rmse_est.mean().sort_values()
         inf.titulo(t, 3)
@@ -1072,7 +1082,9 @@ def intervalos(inf, d):
     inf.titulo("13. Intervalos de confianza y tiempo de cálculo")
     inf.parrafo("Regresión, EM y los dos Kalman dan, además del valor imputado, un intervalo del 95 %. Si está bien "
                 "calculado, debe contener el dato real en torno al 95 % de las veces. En condiciones normales los cuatro "
-                "cumplen (94 a 98 %). Fallan cuando el hueco es de otra naturaleza que los datos conocidos.")
+                "cumplen (94 a 98 %). Fallan cuando el hueco es de otra naturaleza que los datos conocidos. Datos: las "
+                "mismas 18 series mensuales (comercio, producción industrial y paro de los 6 países) y los mismos "
+                "huecos.")
     metodos_ = ["regresion", "em", "kalman", "kalman_explicativas"]
     filas, colores = [], []
     for e in ESCENARIOS:
