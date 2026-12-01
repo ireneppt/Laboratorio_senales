@@ -303,8 +303,8 @@ def portada(inf):
     inf.y = 0.55
     inf.titulo("Contenido", 2)
     inf.parrafo("0. Introducción: qué se ha hecho y qué es cada cosa", 9.5, negrita=True)
-    inf.parrafo("Para qué es este informe, qué es imputar, la herramienta, todo lo que se ha hecho paso a paso, un "
-                "glosario de cada término y cómo leer el resto.", 8.8, sangria=0.02)
+    inf.parrafo("Para qué es este informe, todo lo que se ha hecho paso a paso, qué son HyperImpute y PyPOTS (las "
+                "alternativas externas), un glosario de cada término y cómo leer el resto.", 8.8, sangria=0.02)
     inf.parrafo("Parte I. Qué método usar con cada tipo de datos (7 conjuntos, más de 120.000 casos)", 9.5, negrita=True)
     inf.parrafo("La tabla de decisión, la guía para series nuevas, por qué la herramienta lo hace bien, los datos, los "
                 "resultados por tipo de datos y por características, el efecto de desestacionalizar, HyperImpute y la "
@@ -330,46 +330,115 @@ def introduccion(inf):
     inf.parrafo("Este informe responde a las dos con datos reales y con comprobaciones independientes, y acaba en una "
                 "tabla de decisión: «para este tipo de datos y este hueco, usa este método; lo decimos con seguridad alta, "
                 "media o es un empate; y la herramienta lo calcula bien porque…».")
-    inf.titulo("Qué es imputar, con un ejemplo", 2)
-    inf.parrafo("Una serie mensual de ventas vale 100, 104, ?, 110. Falta marzo. Imputar es estimar ese dato:")
-    inf.vinetas([
-        "la interpolación lineal traza una recta entre febrero y abril: (104 + 110) / 2 = 107;",
-        "la media de la serie pone 104,7 (la media de 100, 104 y 110), sin mirar dónde está el hueco;",
-        "el último valor repite febrero: 104;",
-        "Kalman mira además el patrón de cada año: si marzo suele estar un 2 % por encima de la tendencia, pone algo más "
-        "de 107; si hay otras series relacionadas (explicativas, como el empleo), también las tiene en cuenta.",
-    ])
-    inf.parrafo("Para saber cuál acierta más, se hace trampa a propósito: se quita un dato que sí se conoce (por "
-                "ejemplo, marzo valía 108), se imputa y se mide la diferencia. Repetido en miles de series y huecos, eso "
-                "dice qué método se equivoca menos y en qué situaciones.")
+    inf.parrafo("Para medir cuánto acierta cada método se quitan datos que sí se conocen (por ejemplo, marzo valía "
+                "108), se imputan y se mide la diferencia. Repetido en miles de series y huecos, eso dice qué método se "
+                "equivoca menos y en qué situaciones.")
     inf.titulo("Todo lo que se ha hecho, paso a paso", 2)
     inf.tabla(["Paso", "Qué se hizo", "Para qué", "Resultado"], [
-        ["1. Tests contra referencias", "A cada método se le dan los mismos datos que a una librería de referencia "
-         "(scipy, pandas, statsmodels, el paquete norm de R) con 6 tipos de hueco, y se exige el mismo resultado. Más "
-         "de 240 tests automáticos.", "¿Hace bien la cuenta?", "Todos pasan. Se metieron 5 errores a propósito y los "
-         "tests cazaron los 5."],
-        ["2. Comprobación a mano", "En el comercio minorista de España se quitaron datos de 3 formas (12 meses sueltos, "
-         "un bloque de 6 meses, la crisis de 2008). Los 15 métodos deterministas se programaron de nuevo en MATLAB, y "
-         "Kalman y los aleatorios se calcularon en R, sin mirar el código de la herramienta.",
-         "¿Lo confirma alguien que no escribió el código?", "Coinciden (diferencias de redondeo)."],
-        ["3. Comprobación por escenarios (mensual)", "Los mismos huecos que el banco de pruebas, 972 casos (18 series × "
-         "14 escenarios), imputados en MATLAB y en R.", "¿Coincide en todos los tipos de hueco?",
+        ["1. Tests contra referencias",
+         "A cada método se le dan los mismos datos que a una librería de referencia y se exige el mismo resultado:\n"
+         "· interpolaciones (lineal, spline, PCHIP, makima): scipy;\n"
+         "· último/siguiente valor, media, mediana: pandas;\n"
+         "· regresión, media estacional y Kalman: statsmodels;\n"
+         "· EM e imputación múltiple: el paquete norm de R.\n"
+         "Con series de 60 datos y 6 tipos de hueco, cada uno con 3 series distintas:\n"
+         "1) uno suelto (el dato 20);\n"
+         "2) un bloque de 10 seguidos;\n"
+         "3) al principio (los 5 primeros);\n"
+         "4) al final (los 8 últimos);\n"
+         "5) junto a los bordes (el 2.º y 3.º y los penúltimos), donde cuentan las pendientes de los extremos;\n"
+         "6) varios a la vez (4 huecos de distinto largo).\n"
+         "Más de 240 tests automáticos.",
+         "¿Hace bien la cuenta cada método, también en los casos raros (bordes, huecos al principio o al final)?",
+         "Todos pasan. Se metieron 5 errores a propósito (p. ej. un 1 % de error en un borde de makima, un 2 % más en la "
+         "desviación del EM) y los tests cazaron los 5."],
+        ["2. Comprobación a mano",
+         "En el comercio minorista de España (2005-2024) se quitaron datos de 3 formas:\n"
+         "· 12 meses sueltos, repartidos entre 2006 y 2023;\n"
+         "· un bloque de 6 meses seguidos;\n"
+         "· la crisis de 2008 (12 meses, de 2008-09 a 2009-08).\n"
+         "Los 15 métodos deterministas se programaron de nuevo en MATLAB según su definición; Kalman y los 2 métodos "
+         "aleatorios (regresión estocástica, imputación múltiple) se calcularon en R (imputeTS y norm), sin mirar el "
+         "código de la herramienta.",
+         "¿Lo confirma alguien que no escribió el código?",
+         "Coinciden: diferencias de redondeo en los 15 de MATLAB; en los aleatorios, la misma distribución que R (200 "
+         "repeticiones)."],
+        ["3. Comprobación por escenarios (mensual)",
+         "Los mismos huecos que el banco de pruebas: 972 casos = 18 series × 14 escenarios (los 9 propios y los 5 de "
+         "PyGrinder) × repeticiones, imputados en MATLAB y en R.",
+         "¿Coincide en todos los tipos de hueco, no solo en 3?",
          "15 métodos iguales que MATLAB, 6 iguales que R; Kalman tan preciso como el de R."],
-        ["4. Precisión con datos mensuales", "18 series de Eurostat (6 países × comercio, producción industrial y paro), "
-         "14 escenarios de huecos, los 19 métodos de la herramienta frente a HyperImpute (librería de Cambridge) y una "
-         "criba de 46 redes neuronales de PyPOTS.", "¿Qué acierta más?",
-         "Kalman, con diferencia. Ninguna librería externa lo mejora."],
-        ["5. Banco de pruebas ampliado", "7 conjuntos de datos de todo tipo (mensual, trimestral, anual, anual corta, "
-         "diaria; mensual y trimestral también desestacionalizadas), con escenarios adaptados a cada frecuencia. "
-         "106.941 casos con la herramienta y 17.475 con HyperImpute, calculados en una noche (unas 17 horas).",
-         "¿Depende el mejor método del tipo de datos?", "Sí: lo decide sobre todo la estacionalidad."],
-        ["6. Análisis con nivel de seguridad", "Para cada tipo de datos y de hueco, el mejor método se compara serie a "
-         "serie con cada uno de los demás (porcentaje de series que gana e intervalo del 95 % por bootstrap).",
-         "¿Es seguro o podría ser suerte?", "La tabla de decisión, con seguridad alta, media o empate."],
-        ["7. Comprobación externa (trimestral y anual)", "Muestras de 20 series trimestrales y 20 anuales (300 y 296 "
-         "casos) imputadas de nuevo en MATLAB y R.", "¿Calcula bien también fuera de lo mensual?",
-         "Iguales que MATLAB y R; Kalman tan preciso como el de R."],
-    ], anchos=[0.17, 0.43, 0.17, 0.23], tam=6.3, negrita_col0=True, alineacion=["left", "left", "left", "left"])
+        ["4. Precisión con datos mensuales",
+         "18 series de Eurostat (6 países: España, Alemania, Francia, Italia, Portugal y Países Bajos × comercio "
+         "minorista, producción industrial y paro), con precios y confianza del consumidor como explicativas.\n"
+         "14 escenarios:\n"
+         "· 9 propios: meses sueltos al azar (MCAR), según el paro (MAR) y cuando la serie está baja (MNAR); bloques "
+         "de 3, 6 y 12 meses; crisis de 2008, confinamiento de 2020 y últimos 6 meses;\n"
+         "· 5 de PyGrinder: al azar, según las explicativas, los valores más altos, más en una época y tramos de 6 "
+         "meses.\n"
+         "Los 19 métodos de la herramienta frente a HyperImpute (14 modelos) y una criba de 46 redes de PyPOTS.",
+         "¿Qué método acierta más con datos reales?",
+         "Kalman, con diferencia: se equivoca entre 2 y 3 veces menos. Ninguna librería externa lo mejora."],
+        ["5. Banco de pruebas ampliado",
+         "7 conjuntos de datos de todo tipo:\n"
+         "· mensual (UE, 27 países), original y desestacionalizada;\n"
+         "· trimestral (UE: PIB, consumo, inversión, exportaciones, empleo), original y desestacionalizada;\n"
+         "· anual (Banco Mundial, 60 países × 22 indicadores de economía, salud, educación, demografía, medio ambiente y "
+         "tecnología) y anual corta (últimos 15 años);\n"
+         "· diaria (calidad del aire en 8 estaciones de Pekín).\n"
+         "En cada uno, 9 o 10 escenarios con el tamaño adaptado a la frecuencia: un 10 % de puntos sueltos (MCAR, MAR, "
+         "MNAR), 3 bloques (p. ej. 2, 4 y 8 trimestres), las épocas difíciles (crisis, pandemia, invierno) y el final. "
+         "106.941 casos con la herramienta y 17.475 con HyperImpute (missforest), en una noche (unas 17 horas).",
+         "¿Depende el mejor método del tipo de datos? ¿Se puede extrapolar a cualquier serie?",
+         "Sí: lo decide sobre todo la estacionalidad (y, en las series cortas, el largo)."],
+        ["6. Análisis con nivel de seguridad",
+         "Cada serie se describe por sus características (largo, estacionalidad, suavidad, saltos, cuánto la explican "
+         "sus explicativas). Para cada tipo de datos y de hueco, el mejor método se compara serie a serie con cada uno "
+         "de los demás: porcentaje de series que gana e intervalo del 95 % de la diferencia (bootstrap, 2.000 "
+         "remuestreos).",
+         "¿Es seguro o podría ser suerte?",
+         "La tabla de decisión, con seguridad alta, media o empate, por conjunto y por características."],
+        ["7. Comprobación externa (trimestral y anual)",
+         "Muestras fijas de 20 series trimestrales y 20 anuales, con los escenarios de su frecuencia y 2 repeticiones "
+         "(300 y 296 casos), imputadas de nuevo en MATLAB y R con los mismos scripts que en el paso 3.",
+         "¿Calcula bien también fuera de lo mensual (sin estacionalidad, periodo 4)?",
+         "Iguales que MATLAB y R (redondeo); Kalman tan preciso como el de R."],
+    ], anchos=[0.15, 0.49, 0.16, 0.2], tam=6.3, negrita_col0=True, alineacion=["left", "left", "left", "left"])
+    inf.titulo("Qué es HyperImpute y por qué se compara con él", 2)
+    inf.parrafo("Para saber si la herramienta imputa bien no basta con compararla consigo misma: hay que enfrentarla a "
+                "lo mejor que existe fuera. HyperImpute es una librería de Python de código abierto del van der Schaar Lab "
+                "(Universidad de Cambridge), publicada en 2022 en ICML, uno de los principales congresos de aprendizaje "
+                "automático (Jarrett y otros, «HyperImpute: Generalized Iterative Imputation with Automatic Model "
+                "Selection»). Reúne en un solo paquete los métodos de imputación más usados en la investigación.")
+    inf.parrafo("Cómo imputa. Ve los datos como una tabla: cada fila es una fecha y cada columna una variable (la serie "
+                "a imputar y sus explicativas). Imputa por rondas:", 8.8)
+    inf.numerada([
+        "Rellena provisionalmente cada hueco con la media de su columna.",
+        "Para cada columna con huecos, entrena un modelo que la predice a partir de las demás columnas de la misma fila, "
+        "y con él sustituye los valores provisionales.",
+        "Repite las rondas hasta que los valores imputados dejan de cambiar. La versión «hyperimpute» elige además, "
+        "columna a columna, qué modelo funciona mejor.",
+    ], tam=8.5)
+    inf.parrafo("Ejemplo: para imputar el PIB del primer trimestre de 2009, missforest busca, en los trimestres en que sí "
+                "se conoce el PIB, los que tienen un empleo, un consumo y una inversión parecidos a los de ese trimestre, y "
+                "promedia su PIB. Lo hace con un bosque aleatorio: cientos de árboles de decisión del tipo «si el "
+                "empleo < X y el consumo > Y, el PIB vale Z».", 8.5)
+    inf.vinetas([
+        "Qué modelos tiene: los clásicos (media, mediana, EM, ICE, MICE, missforest, softimpute, sinkhorn) y redes "
+        "neuronales (GAIN, MIWAE, MIRACLE), más el propio hyperimpute, que los combina. En el estudio mensual se "
+        "probaron 14; el mejor fue missforest, y es el que se ha usado en el banco de pruebas ampliado.",
+        "Su punto fuerte: aprovecha muy bien las relaciones entre variables, aunque no sean lineales.",
+        "Su punto débil con series temporales: no sabe que las filas van en orden. Para él, enero de 2009 no está «al "
+        "lado» de diciembre de 2008, así que no usa los datos vecinos ni la estacionalidad. Solo mira las demás "
+        "variables de la misma fecha. Por eso pierde frente a Kalman, sobre todo en series con estacionalidad y en "
+        "bloques largos, y se queda cerca en las anuales, donde la estacionalidad no existe.",
+        "Cómo se ha usado: con los mismos huecos, la misma serie y las mismas explicativas que la herramienta, con sus "
+        "parámetros por defecto.",
+    ], tam=8.3)
+    inf.parrafo("PyPOTS, la otra alternativa externa, sí está pensada para series temporales: es una librería de redes "
+                "neuronales (transformers, redes recurrentes, modelos de difusión) para series con huecos. En el estudio "
+                "mensual se cribaron 46 de sus modelos y ninguno mejoró a Kalman: con 240 datos por serie, las redes "
+                "no tienen bastante para aprender. Por eso no se repitió en el banco ampliado.", 8.5)
     inf.titulo("Qué es cada cosa", 2)
     inf.parrafo("Los términos que aparecen en el informe, de lo más general a lo más técnico:", 8.5)
     inf.tabla(["Término", "Qué es", "Ejemplo"], [
