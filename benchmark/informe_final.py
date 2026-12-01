@@ -855,40 +855,42 @@ def huecos(inf, d):
              "que todos los métodos tengan algo antes. El final de la serie es la excepción a propósito.")
 
 
+EXPLICACIONES = {
+    "mensual_ue": "Kalman con explicativas gana en todo salvo en el final de la serie, donde Kalman sin explicativas "
+                  "es algo mejor (las explicativas tampoco se conocen del todo hacia el final). La clave es la "
+                  "estacionalidad: si falta diciembre, Kalman sabe que toca el pico de Navidad, mientras que una "
+                  "interpolación promedia noviembre y enero y se queda corta.",
+    "mensual_ue_sa": "Al quitar la estacionalidad, la ventaja de Kalman desaparece: en puntos sueltos, bloques y "
+                     "final gana la interpolación lineal o la media móvil ponderada, empatadas entre sí o con "
+                     "Kalman. Solo en los episodios "
+                     "(crisis, pandemia) Kalman con explicativas sigue ganando: ahí ayudan las otras series.",
+    "trimestral_ue": "El caso más claro del estudio: Kalman con explicativas gana con seguridad alta en bloques y "
+                     "media en el resto. El PIB, el consumo, la inversión y el empleo de un trimestre se mueven "
+                     "juntos, y Kalman aprovecha esa relación además de la estacionalidad.",
+    "trimestral_ue_sa": "Aun desestacionalizadas, Kalman con explicativas sigue ganando (alta en bloques): la relación "
+                        "entre las variables del trimestre sigue ahí. En el final de la serie, empate.",
+    "anual": "Las interpolaciones (PCHIP, makima, lineal) empatan entre sí, y Kalman queda a unas centésimas. Las "
+             "series anuales del Banco Mundial son muy suaves: lo que pasa entre dos años se parece mucho a una "
+             "línea o una curva suave entre ellos. Las explicativas apenas ayudan, porque con unos 30 datos la "
+             "relación entre países y años es poco estable.",
+    "anual_corta": "Con 15 datos gana lo más simple: la interpolación lineal, o la spline en los episodios. Los "
+                   "métodos que estiman parámetros (Kalman, regresión, EM) tienen muy poco con qué estimar.",
+    "diaria": "Kalman con explicativas gana en puntos sueltos con seguridad alta y en bloques con seguridad media; en "
+              "los episodios empata con el EM y la regresión, y en el final de la serie gana el EM, empatado con "
+              "la regresión y Kalman con explicativas: con datos diarios muy "
+              "ruidosos, lo que dicen las demás variables del mismo día pesa más que la historia de la serie.",
+}
+
+
 def por_conjunto(inf, d):
     inf.titulo("7. Resultados por tipo de datos", pagina_nueva=False)
     inf.parrafo("Para cada conjunto, los 7 mejores métodos en cada grupo de huecos. La barra es el error medio y la línea "
                 "fina, el intervalo del 95 % de su diferencia con el mejor (★). Los marcados con ≈ empatan con el mejor. "
                 "En azul, Kalman.", 8.3)
-    explicaciones = {
-        "mensual_ue": "Kalman con explicativas gana en todo salvo en el final de la serie, donde Kalman sin explicativas "
-                      "es algo mejor (las explicativas tampoco se conocen del todo hacia el final). La clave es la "
-                      "estacionalidad: si falta diciembre, Kalman sabe que toca el pico de Navidad, mientras que una "
-                      "interpolación promedia noviembre y enero y se queda corta.",
-        "mensual_ue_sa": "Al quitar la estacionalidad, la ventaja de Kalman desaparece: en puntos sueltos, bloques y "
-                         "final gana la interpolación lineal o la media móvil ponderada, empatadas entre sí o con "
-                         "Kalman. Solo en los episodios "
-                         "(crisis, pandemia) Kalman con explicativas sigue ganando: ahí ayudan las otras series.",
-        "trimestral_ue": "El caso más claro del estudio: Kalman con explicativas gana con seguridad alta en bloques y "
-                         "media en el resto. El PIB, el consumo, la inversión y el empleo de un trimestre se mueven "
-                         "juntos, y Kalman aprovecha esa relación además de la estacionalidad.",
-        "trimestral_ue_sa": "Aun desestacionalizadas, Kalman con explicativas sigue ganando (alta en bloques): la relación "
-                            "entre las variables del trimestre sigue ahí. En el final de la serie, empate.",
-        "anual": "Las interpolaciones (PCHIP, makima, lineal) empatan entre sí, y Kalman queda a unas centésimas. Las "
-                 "series anuales del Banco Mundial son muy suaves: lo que pasa entre dos años se parece mucho a una "
-                 "línea o una curva suave entre ellos. Las explicativas apenas ayudan, porque con unos 30 datos la "
-                 "relación entre países y años es poco estable.",
-        "anual_corta": "Con 15 datos gana lo más simple: la interpolación lineal, o la spline en los episodios. Los "
-                       "métodos que estiman parámetros (Kalman, regresión, EM) tienen muy poco con qué estimar.",
-        "diaria": "Kalman con explicativas gana en puntos sueltos con seguridad alta y en bloques con seguridad media; en "
-                  "los episodios empata con el EM y la regresión, y en el final de la serie gana el EM, empatado con "
-                  "la regresión y Kalman con explicativas: con datos diarios muy "
-                  "ruidosos, lo que dicen las demás variables del mismo día pesa más que la historia de la serie.",
-    }
     for c in CONJUNTOS:
         inf.sitio(0.47)
         inf.titulo(TITULO[c], 2)
-        inf.parrafo(explicaciones[c], 8.3)
+        inf.parrafo(EXPLICACIONES[c], 8.3)
         inf.grafico(0.33, g_ranking(d, c))
 
 
