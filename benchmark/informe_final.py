@@ -94,7 +94,83 @@ def cargar():
     d["decision"] = d["decision"].fillna({"empatados": ""})
     d["por_tipo"] = d["por_tipo"].fillna({"empatados": ""})
     d["comprobacion"] = {c: comprobacion(c) for c in ("escenarios", "escenarios_trimestral_ue", "escenarios_anual")}
+    # error de cada método en cada variable: media por serie (de sus escenarios) y luego media de las series; sin
+    # HyperImpute, que solo se probó en una muestra de series
+    ps = pd.read_csv(os.path.join(AMPLIADO, "por_serie.csv"))
+    ps = ps[~ps.metodo.str.startswith("hi_")]
+    por_serie = ps.groupby(["conjunto", "pais", "explicada", "metodo"]).rmse_est.mean()
+    d["por_variable"] = por_serie.groupby(["conjunto", "explicada", "metodo"]).mean()
+    d["series_variable"] = ps.groupby(["conjunto", "explicada"]).pais.nunique()
     return d
+
+
+NOMBRE_VARIABLE = {
+    "comercio_minorista": ("actividad", "Comercio minorista (volumen de ventas)"),
+    "produccion_industrial": ("actividad", "Producción industrial"),
+    "paro": ("empleo", "Paro (% de la población activa)"),
+    "pib": ("economía", "PIB"), "consumo_hogares": ("economía", "Consumo de los hogares"),
+    "empleo": ("empleo", "Empleo"),
+    "PM2.5": ("medio ambiente", "Partículas PM2.5 (contaminación)"), "O3": ("medio ambiente", "Ozono"),
+    "TEMP": ("medio ambiente", "Temperatura"),
+}
+
+
+def nombre_variable(conjunto, v):
+    if conjunto.startswith("anual") and v in conjuntos.INDICADORES:
+        _, tema, desc = conjuntos.INDICADORES[v]
+        return tema, desc
+    if v in ("inversion", "exportaciones") and conjunto.startswith("trimestral"):
+        return "economía", {"inversion": "Inversión (formación bruta de capital)", "exportaciones": "Exportaciones"}[v]
+    return NOMBRE_VARIABLE.get(v, ("", v))
+
+
+def por_variable(inf, d):
+    inf.titulo("Por variable: cada indicador, uno a uno")
+    inf.parrafo("El mismo cálculo, variable a variable: para cada indicador, el método con menos error medio en todos sus "
+                "huecos (media de sus series), el segundo, y cómo quedan Kalman y la interpolación lineal. Sirve para ver "
+                "si el resultado depende del tema (economía, salud, educación…) o del tipo de serie.", 8.5)
+    v = d["por_variable"]
+    n = d["series_variable"]
+    for conj in CONJUNTOS:
+        t = v.loc[conj].unstack()
+        filas, colores = [], []
+        orden = sorted(t.index, key=lambda x: (nombre_variable(conj, x)[0], nombre_variable(conj, x)[1]))
+        for var in orden:
+            fila = t.loc[var].dropna().sort_values()
+            tema, desc = nombre_variable(conj, var)
+            k = t.loc[var].get("kalman_explicativas", np.nan)
+            k = min(x for x in (t.loc[var].get("kalman", np.nan), k) if not np.isnan(x))
+            filas.append([tema, desc, str(int(n.loc[(conj, var)])), f"{nombre(fila.index[0])} ({num(fila.iloc[0])})",
+                          f"{nombre(fila.index[1])} ({num(fila.iloc[1])})", num(k),
+                          num(t.loc[var].get("interpolacion", np.nan))])
+            colores.append(["white", "white", "white", VERDE if fila.index[0].startswith("kalman") else AMARILLO,
+                            "white", "white", "white"])
+        inf.sitio(0.12)
+        inf.titulo(TITULO[conj], 2)
+        inf.tabla(["Tema", "Variable", "Series", "Mejor método (error)", "Segundo (error)", "Mejor Kalman",
+                   "Interp. lineal"], filas, anchos=[0.11, 0.29, 0.06, 0.18, 0.18, 0.09, 0.09], colores=colores,
+                  tam=6, alineacion=["left", "left", "center", "center", "center", "center", "center"])
+    inf.nota("Verde: gana Kalman (con o sin explicativas); amarillo: gana otro método. «Mejor Kalman»: el menor error de "
+             "Kalman y Kalman con explicativas. Error medio de todos los escenarios de la variable; sin HyperImpute (solo "
+             "se probó en una muestra).")
+    a = v.loc["anual"].unstack()
+    gana_k = [x for x in a.index if a.loc[x].dropna().idxmin().startswith("kalman")]
+    inf.parrafo("Lo que se ve en las anuales:", 8.5, negrita=True)
+    inf.vinetas([
+        f"Kalman gana en {len(gana_k)} de los {len(a)} indicadores. Con más margen, en los de tendencia lenta y "
+        "constante: población urbana, población de 65 o más años, mortalidad infantil, superficie forestal, internet y "
+        "PIB por habitante (errores de solo 0,02 a 0,16). Son series que suben o bajan casi en línea recta durante años "
+        "(la población urbana crece cada año un poco); Kalman sigue esa pendiente, sobre todo cuando el hueco está al "
+        "final de la serie, donde una interpolación solo puede repetir el último dato. En las renovables y la inversión "
+        "extranjera gana por muy poco.",
+        "En las series que cambian de ritmo (paro, exportaciones, inversión, matrícula, actividad femenina) ganan PCHIP o "
+        "makima por poco: curvas suaves que no se pasan de los datos.",
+        "En las series casi de ruido (crecimiento del PIB, inflación) todos los métodos se equivocan mucho (más de 0,6), "
+        "y gana lo que menos se arriesga. Ahí ninguna imputación es fiable.",
+        "Por tema no hay un patrón: dentro de economía, salud o medio ambiente hay series de los tres tipos. Lo que "
+        "decide es cómo es la serie (tendencia lenta, cambios de ritmo o ruido), no de qué trata. Por eso la tabla por "
+        "características sirve para extrapolar a cualquier tema.",
+    ], tam=8.2)
 
 
 def comprobacion(carpeta):
@@ -1199,6 +1275,7 @@ def main():
         huecos(inf, d)
         por_conjunto(inf, d)
         por_tipo(inf, d)
+        por_variable(inf, d)
         desestacionalizar(inf, d)
         hyperimpute(inf, d)
         comprobacion_externa(inf, d)

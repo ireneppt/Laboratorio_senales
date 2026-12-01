@@ -302,6 +302,7 @@ def paso6(inf, d):
     inf.bloque("Resultados completos")
     fi.por_conjunto(inf, d)
     fi.por_tipo(inf, d)
+    fi.por_variable(inf, d)
     fi.desestacionalizar(inf, d)
     inf.titulo("Frente a HyperImpute (missforest), en los mismos datos")
     dibujar, filas = fi.g_hyperimpute(d)
