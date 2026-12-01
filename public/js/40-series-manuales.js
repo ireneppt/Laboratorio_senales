@@ -119,35 +119,40 @@ function interpretarTexto(texto, { logicos = false, crudo = false, sinTitulos = 
 }
 
 // Qué columna usar por defecto: la primera que sea en su mayoría numérica, saltándose un índice 0, 1, 2...
-// En una dummy (tabla en texto), la primera columna de sí/no (TRUE/FALSE…); si no hay, la primera que parezca
+// En una dummy (tabla en texto), la primera columna de sí/no (TRUE/FALSE…) o que parezca
 // categórica: valores que se repiten, entre 2 y 60 distintos (PAÍS, trimestre, 0/1…); así se saltan el índice y las
 // columnas numéricas.
 function columnaPorDefecto(tabla, dummy = false) {
+  const utiles = columnasUtiles(tabla, dummy);
+  return utiles.length ? utiles[0] : 0;
+}
+const esLogica = (tabla, k) => {
+  const col = tabla.datos.map((f) => f[k]).filter((v) => v !== null).map((v) => String(v).trim()).filter((v) => v !== "");
+  return esColumnaLogica(col) && col.some(palabraLogica);
+};
+// Las columnas que sirven como serie, en su orden. Numéricas: las que son números en su mayoría, sin la primera si es
+// un índice 0, 1, 2… (o 2020, 2021…) y hay otras. Dummy: las de sí/no y las de categorías (valores que se repiten, de 2 a 60 distintos).
+function columnasUtiles(tabla, dummy = false) {
   const n = tabla.nombres.length;
+  const todas = Array.from({ length: n }, (_, k) => k);
   if (dummy) {
-    for (let k = 0; k < n; k++) {
-      const col = tabla.datos.map((f) => f[k]).filter((v) => v !== null).map((v) => String(v).trim()).filter((v) => v !== "");
-      if (esColumnaLogica(col) && col.some(palabraLogica)) return k;
-    }
-    for (let k = 0; k < n; k++) {
+    return todas.filter((k) => {
+      if (esLogica(tabla, k)) return true;
       const col = tabla.datos.map((f) => f[k]).filter((v) => v !== null);
       const distintos = new Set(col).size;
-      if (col.length && distintos >= 2 && distintos <= 60 && distintos < col.length) return k;
-    }
-    return 0;
+      return col.length && distintos >= 2 && distintos <= 60 && distintos < col.length;
+    });
   }
-  const candidatas = [];
-  for (let k = 0; k < n; k++) {
+  const candidatas = todas.filter((k) => {
     const col = tabla.datos.map((f) => f[k]);
     const numericos = col.filter((v) => v !== null).length;
-    if (numericos >= 0.5 * Math.max(col.length, 1) && numericos > 0) candidatas.push(k);
-  }
-  if (candidatas.length === 0) return 0;
+    return numericos >= 0.5 * Math.max(col.length, 1) && numericos > 0;
+  });
   const esIndice = (k) => {
     const v = tabla.datos.map((f) => f[k]);
     return v.every((x, i) => x !== null && Number.isInteger(x) && (i === 0 || x === v[i - 1] + 1));
   };
-  return candidatas.length > 1 && esIndice(candidatas[0]) ? candidatas[1] : candidatas[0];
+  return candidatas.length > 1 && esIndice(candidatas[0]) ? candidatas.slice(1) : candidatas;
 }
 
 // Ajusta el eje Y a los datos (un 10 % de margen), o a 0-100 si no hay ninguno.
@@ -177,6 +182,7 @@ function pintarPanelManual(s, escribirTexto = true) {
       ui.selector.replaceChildren(...tabla.nombres.map((nombre, k) => new Option(nombre, k)));
       ui.selector.value = s.manual.col;
     }
+    if (s.origen === "importar") pintarBotonTodas(s);
     const archivo = s.origen === "importar" && s.manual.archivo ? `${s.manual.archivo}: ` : "";
     ui.estado.textContent = (s.origen === "importar" && !s.manual.archivo) ? "" : archivo + resumen
       + (s.manual.avisoCorte ? ` Se usaron solo los primeros ${MAX_PUNTOS_MANUAL}.` : "") + avisoCategorias(s);
@@ -200,6 +206,7 @@ function cambioManual(s, escribirTexto = true) {
 
 // Toma los valores de un texto (escrito, pegado o leído de un archivo).
 function leerTexto(s, texto, ajustarEje) {
+  const nombresAntes = s.manual.tabla ? s.manual.tabla.nombres : [];
   // una dummy escrita a mano, en una sola columna, no lleva títulos (su primera línea ya es una categoría)
   const unaColumna = !texto.split("\n").some((l) => /[\t;]/.test(l));
   const tabla = interpretarTexto(texto, { logicos: esDummy(s), crudo: esDummy(s), sinTitulos: esDummy(s) && s.origen !== "importar" && unaColumna });
@@ -216,7 +223,9 @@ function leerTexto(s, texto, ajustarEje) {
   s.manual.y = y.slice(0, MAX_PUNTOS_MANUAL);
   if (esDummy(s)) Object.assign(s, (({ y, niveles }) => ({ niveles, manual: { ...s.manual, y } }))(categoriasDe(s.manual.y)));
   if (ajustarEje) ajustarEjeY(s);
+  nombrarPorColumna(s, nombresAntes);
   cambioManual(s, false);
+  if (s.origen === "importar" && activa === s) { form.elements.nombre.value = s.nombre; refrescarNombre(); renderPestanas(); }   // el nombre nuevo, en el panel y en la pestaña
 }
 
 // ----- Escribir o pegar -----
@@ -248,9 +257,70 @@ for (const origen of ["importar", "escribir"]) {
     s.manual.y = s.manual.tabla.datos.map((f) => f[s.manual.col]).slice(0, MAX_PUNTOS_MANUAL);
     if (esDummy(s)) Object.assign(s, (({ y, niveles }) => ({ niveles, manual: { ...s.manual, y } }))(categoriasDe(s.manual.y)));
     ajustarEjeY(s);
+    nombrarPorColumna(s);
     cambioManual(s, origen === "escribir");
+    if (origen === "importar") { form.elements.nombre.value = s.nombre; refrescarNombre(); renderPestanas(); }
   });
 }
+
+// ----- Importar: una serie con cada columna -----
+// Con un archivo de varias columnas útiles, un botón crea una serie más (de la misma clase) por cada una de las otras,
+// con el nombre de su columna. La serie del archivo también toma el nombre de su columna si conserva el de por defecto.
+const botonTodas = document.getElementById("importar-todas");
+const otrasColumnas = (s) => (s.manual.tabla ? columnasUtiles(s.manual.tabla, esDummy(s)).filter((k) => k !== s.manual.col) : []);
+function pintarBotonTodas(s) {
+  const otras = s.manual.tabla && !s.manual.tabla.repartida ? otrasColumnas(s) : [];
+  botonTodas.hidden = !otras.length;
+  if (!otras.length) return;
+  const nombres = otras.map((k) => s.manual.tabla.nombres[k]);
+  botonTodas.textContent = `Crear también ${otras.length === 1 ? "una serie" : `${otras.length} series`} con ${otras.length === 1 ? "la otra columna" : "las otras columnas"}`;
+  botonTodas.title = `Una serie ${esDummy(s) ? "dummy" : "numérica"} por columna: ${nombres.slice(0, 8).join(", ")}${nombres.length > 8 ? "…" : ""}`;
+}
+const nombreDeColumna = (nombre) => nombre.trim().slice(0, 40);
+const tieneNombrePorDefecto = (s) => /^(Serie importada \d+|Dummy \d+|Serie \d+)$/.test(s.nombre.trim()) || !s.nombre.trim();
+// Una serie importada se llama como su columna, salvo que le hayas puesto tú otro nombre (uno que no sea el de por
+// defecto ni el de una columna del archivo). Las columnas sin título («Columna 2») no dan nombre.
+function nombrarPorColumna(s, nombresAntes = []) {
+  const tabla = s.manual.tabla;
+  if (!tabla || s.origen !== "importar") return;
+  const nombre = tabla.nombres[s.manual.col];
+  if (!nombre || /^Columna \d+$/.test(nombre)) return;
+  const actual = s.nombre.trim();
+  if (tieneNombrePorDefecto(s) || tabla.nombres.map(nombreDeColumna).includes(actual) || nombresAntes.map(nombreDeColumna).includes(actual)) s.nombre = nombreDeColumna(nombre);
+}
+function valoresDeColumna(s, k) {
+  s.manual.col = k;
+  s.manual.y = s.manual.tabla.datos.map((f) => f[k]).slice(0, MAX_PUNTOS_MANUAL);
+  if (esDummy(s)) Object.assign(s, (({ y, niveles }) => ({ niveles, manual: { ...s.manual, y } }))(categoriasDe(s.manual.y)));
+  ajustarEjeY(s);
+  recalcularManual(s);
+}
+botonTodas.addEventListener("click", () => {
+  const base = activa;
+  if (!base || !base.manual || !base.manual.tabla) return;
+  const tabla = base.manual.tabla;
+  const otras = otrasColumnas(base);
+  if (!otras.length) return;
+  guardarActiva();
+  nombrarPorColumna(base);
+  for (const k of otras) {
+    const s = nuevaSerie();
+    s.tipo = "manual";
+    s.origen = "importar";
+    s.nombre = nombreDeColumna(tabla.nombres[k]);
+    s.manual = { y: [], yMin: 0, yMax: 100, col: k, tabla, archivo: base.manual.archivo, avisoCorte: base.manual.avisoCorte };
+    s.periodo = periodoVacio();
+    if (esDummy(base)) { s.dummy = true; s.niveles = [...NIVELES_BINARIOS]; }
+    valoresDeColumna(s, k);
+    series.push(s);
+    programarPeriodo(s);
+  }
+  tabla.repartida = true;   // ya están todas: el botón no vuelve a salir
+  aplicarSerie(base);
+  renderPestanas();
+  repintar();
+  programarEstadoProyecto();
+});
 
 // ----- Importar un archivo: CSV / texto, o Excel (con la librería SheetJS, que se descarga al usarla) -----
 function cargarXLSX() {

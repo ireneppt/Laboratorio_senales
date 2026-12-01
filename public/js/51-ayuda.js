@@ -72,7 +72,7 @@ const AYUDA_SERIES = [
     ] },
   { id: "s-importar", grupo: "Series que no se generan", titulo: "Importar, escribir y dibujar",
     entradas: [
-      ["Importar un archivo", "Un CSV, un TXT o un Excel (.xlsx). Se usa la primera hoja, y la primera fila puede ser de títulos."],
+      ["Importar un archivo", "Un CSV, un TXT o un Excel (.xlsx). Se usa la primera hoja, y la primera fila puede ser de títulos. La serie toma el nombre de su columna (salvo que le hayas puesto tú otro). Si el archivo tiene más columnas que sirven, el botón «Crear también … series con las otras columnas» crea una serie por cada una, con su nombre; en la pestaña Dummy, lo mismo con las columnas de sí/no o de categorías."],
       ["Escribir o pegar datos", "Escribe o pega los valores directamente."],
       ["Dibujar con el cursor", "Con el dibujo activado, mantén pulsado y arrastra sobre la gráfica: cada punto toma la altura del cursor. Vuelve a pasar por un tramo para corregirlo."],
     ] },

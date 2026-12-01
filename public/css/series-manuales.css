@@ -26,6 +26,8 @@ label.boton-archivo {
   font-size: 1rem; text-align: center; cursor: pointer;
 }
 label.boton-archivo:hover { background: var(--grid); }
+/* importar: crear una serie con cada una de las demás columnas del archivo */
+.importar-todas { width: 100%; margin: 0 0 14px; }
 button[aria-pressed=true] { background: var(--series-1); border-color: var(--series-1); color: #fff; }
 small.ayuda { display: block; margin: 0 0 14px; color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
 #chart.dibujando { cursor: crosshair; touch-action: none; user-select: none; }
