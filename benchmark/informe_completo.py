@@ -703,7 +703,10 @@ def resumen(inf, d):
     inf.grafico(0.3, g_resumen_escenarios(g))
     inf.nota("RMSE estandarizado medio en las 18 series (6 países × comercio, producción industrial y paro), 5 repeticiones "
              "en los escenarios al azar. Más bajo es mejor. «Mejor sin Kalman» y «mejor de HyperImpute» son, en cada "
-             "escenario, el método con menos error de ese grupo, así que pueden ser métodos distintos en cada barra.")
+             "escenario, el método con menos error de ese grupo, así que pueden ser métodos distintos en cada barra. "
+             "Los 5 últimos escenarios los genera PyGrinder, la librería de huecos de PyPOTS: al azar (MCAR), según las "
+             "explicativas (MAR), faltan los valores más altos (MNAR valor), faltan más en septiembre y octubre (MNAR "
+             "tiempo) y tramos de 6 meses (secuencias).")
 
 
 def proceso(inf):

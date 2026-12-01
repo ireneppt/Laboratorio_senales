@@ -37,11 +37,11 @@ ESCENARIOS = {   # nombre: (título corto, qué se quita)
     "crisis_2008": ("Crisis 2008", "de 2008-09 a 2009-08 (tras la caída de Lehman Brothers)"),
     "confinamiento_2020": ("Confinamiento", "de 2020-03 a 2020-08"),
     "ultimos_6_meses": ("Final", "los 6 últimos meses (2024-07 a 2024-12): como un nowcasting"),
-    "pg_mcar": ("PG MCAR", "PyGrinder: un 10 % de meses al azar (en cualquier sitio, también en los extremos)"),
-    "pg_mar_logistico": ("PG MAR", "PyGrinder: un 10 %, con una probabilidad que depende de las explicativas"),
-    "pg_mnar_valor": ("PG MNAR valor", "PyGrinder: falta el 10 % de valores más altos de la serie"),
-    "pg_mnar_tiempo": ("PG MNAR tiempo", "PyGrinder: faltan más en una época del año (septiembre y octubre)"),
-    "pg_secuencias": ("PG secuencias", "PyGrinder: tramos de 6 meses seguidos, un 10 % en total"),
+    "pg_mcar": ("PyGrinder: MCAR", "PyGrinder: un 10 % de meses al azar (en cualquier sitio, también en los extremos)"),
+    "pg_mar_logistico": ("PyGrinder: MAR", "PyGrinder: un 10 %, con una probabilidad que depende de las explicativas"),
+    "pg_mnar_valor": ("PyGrinder: MNAR valor", "PyGrinder: falta el 10 % de valores más altos de la serie"),
+    "pg_mnar_tiempo": ("PyGrinder: MNAR tiempo", "PyGrinder: faltan más en una época del año (septiembre y octubre)"),
+    "pg_secuencias": ("PyGrinder: secuencias", "PyGrinder: tramos de 6 meses seguidos, un 10 % en total"),
 }
 NOMBRES = {
     "media": "Media", "mediana": "Mediana", "regresion": "Regresión", "regresion_estocastica": "Regresión estocástica",
