@@ -482,8 +482,9 @@ def introduccion(inf):
          "múltiple, además, tienen en cuenta la incertidumbre.", "PIB = a + b × empleo."],
         ["Kalman", "Un modelo que separa la serie en nivel, pendiente y estacionalidad, y los sigue en el tiempo; con "
          "explicativas, las añade al modelo. Da también un intervalo de confianza.", "Sabe que en diciembre toca pico."],
-        ["HyperImpute", "Librería de imputación de la Universidad de Cambridge. Se probó su mejor modelo, missforest "
-         "(bosques aleatorios).", "—"],
+        ["HyperImpute", "Librería de imputación de la Universidad de Cambridge (explicada arriba). En la primera prueba "
+         "(mensual) se probaron sus 14 modelos; en el banco ampliado, solo el mejor, missforest (bosques aleatorios).",
+         "missforest: 0,78 de error en mensual, frente a 0,32 de Kalman."],
         ["PyPOTS y PyGrinder", "PyPOTS: librería de redes neuronales para series con huecos (se cribaron 46 modelos). "
          "PyGrinder: su generador de huecos, usado para 5 escenarios del estudio mensual.", "—"],
         ["MATLAB, R, imputeTS", "Programas de cálculo independientes de la herramienta, usados para comprobar que da lo "
@@ -692,7 +693,7 @@ def herramienta_bien(inf, d):
         "detectaron los 5.",
         "Acierta más que la alternativa externa más fuerte. Frente a HyperImpute (missforest, el mejor de sus modelos "
         "en la comparación anterior), el mejor método de la herramienta gana o empata en todos los tipos de datos "
-        "(apartado «Frente a HyperImpute»).",
+        "(apartado «Frente a las alternativas externas»).",
     ], tam=8.5)
     inf.tabla(["Comprobación", "Mensual", "Trimestral", "Anual"], [
         ["Casos de huecos", *(str(c[n]["casos"]) for n in c)],
@@ -880,12 +881,91 @@ def desestacionalizar(inf, d):
     ], tam=8.3)
 
 
+DESCRIPCION_HI = {
+    "hi_sklearn_missforest": "Bosque aleatorio por columna (versión de scikit-learn)",
+    "hi_missforest": "Bosque aleatorio por columna (versión propia)",
+    "hi_hyperimpute": "Elige y combina automáticamente el mejor modelo por columna",
+    "hi_sinkhorn": "Transporte óptimo: hace que lo imputado se parezca en distribución a lo conocido",
+    "hi_ice": "Regresiones encadenadas (cada columna con las demás), por rondas",
+    "hi_sklearn_ice": "Lo mismo, versión de scikit-learn",
+    "hi_EM": "Esperanza-maximización con una normal multivariante",
+    "hi_gain": "Red generativa adversaria (GAN) adaptada a imputar",
+    "hi_softimpute": "Completa la tabla como una matriz de rango bajo",
+    "hi_median": "Mediana de la columna", "hi_mean": "Media de la columna",
+    "hi_miwae": "Autocodificador variacional (red neuronal)",
+    "hi_mice": "Imputación múltiple por ecuaciones encadenadas",
+    "hi_miracle": "Red neuronal con estructura causal",
+}
+
+
+def alternativas_mensual(inf):
+    """Resultados de la primera prueba (mensual): los 14 modelos de HyperImpute y la criba de PyPOTS."""
+    resultados = os.path.join(CARPETA, "resultados")
+    g = pd.read_csv(os.path.join(resultados, "hyperimpute_resumen_global.csv"))
+    seg = pd.read_csv(os.path.join(resultados, "hyperimpute_detalle.csv"), usecols=["metodo", "segundos"]) \
+        .groupby("metodo").segundos.mean()
+    err = g.groupby("metodo").rmse_est.mean()
+    gana_esc = g.loc[g.groupby("escenario").rmse_est.idxmin()].metodo.value_counts()
+    inf.titulo("Primera prueba (mensual): los 14 modelos de HyperImpute", 2)
+    inf.parrafo("En el estudio mensual (18 series de Eurostat, 14 escenarios, 5 repeticiones en los escenarios al azar) "
+                "se probaron los 14 modelos que trae HyperImpute, con los mismos huecos que la herramienta. Error medio en "
+                "los 14 escenarios, con los métodos de la herramienta como referencia:", 8.5)
+    referencia = ["kalman_explicativas", "kalman", "media_movil_pond", "interpolacion"]
+    orden = sorted([m for m in err.index if m.startswith("hi_")] + referencia, key=lambda m: err[m])
+    filas, colores = [], []
+    for m in orden:
+        es_hi = m.startswith("hi_")
+        filas.append([nombre(m), DESCRIPCION_HI.get(m, "Método de la herramienta"), num(err[m]),
+                      num(seg.get(m, np.nan), 2) if es_hi or m.startswith("kalman") else "< 0,01",
+                      str(int(gana_esc.get(m, 0)))])
+        colores.append(["white"] * 5 if es_hi else ["#e3edfb"] * 5)
+    inf.tabla(["Método", "Qué hace", "Error medio", "Segundos por caso", "Escenarios que gana"], filas,
+              anchos=[0.25, 0.43, 0.1, 0.11, 0.11], colores=colores, tam=6.5,
+              alineacion=["left", "left", "center", "center", "center"])
+    inf.nota("En azul, métodos de la herramienta. «Escenarios que gana»: en cuántos de los 14 escenarios es el de menos "
+             "error entre todos (herramienta y HyperImpute). El detalle escenario a escenario está en la parte II.")
+    mejor_hi = min((m for m in err.index if m.startswith("hi_")), key=lambda m: err[m])
+    inf.vinetas([
+        f"El mejor de HyperImpute es {nombre(mejor_hi)} ({num(err[mejor_hi])}): queda al nivel de los métodos sencillos "
+        f"de la herramienta (media móvil ponderada {num(err['media_movil_pond'])}, interpolación "
+        f"{num(err['interpolacion'])}) y muy lejos de Kalman ({num(err['kalman_explicativas'])}, menos de la mitad de "
+        "error).",
+        "Sus modelos «de moda» (redes neuronales como GAIN, MIWAE o MIRACLE) quedan por detrás de los clásicos: con "
+        "series de 240 datos no tienen bastante para aprender, y MIRACLE se dispara.",
+        "Media, mediana y EM de HyperImpute dan exactamente lo mismo que los de la herramienta: otra comprobación de que "
+        "la herramienta calcula bien.",
+        "Por eso, en el banco ampliado solo se usó missforest (la versión de scikit-learn): es el mejor y uno de los "
+        "más rápidos.",
+    ], tam=8.2)
+
+    pp = pd.read_csv(os.path.join(resultados, "pypots_criba_resumen_global.csv"))
+    t = pp.pivot_table(index="metodo", columns="escenario", values="rmse_est")
+    t["media"] = t.mean(axis=1)
+    t = t.sort_values("media")
+    redes = [m for m in t.index if m.startswith("pp_")]
+    inf.titulo("Primera prueba (mensual): la criba de PyPOTS", 2)
+    inf.parrafo(f"PyPOTS sí está hecha para series temporales (redes que miran la serie entera). Se cribaron {len(redes)} "
+                "modelos en 6 series, con meses sueltos al azar y bloques de 6 meses. Los 5 mejores frente a la "
+                "herramienta:", 8.5)
+    mostrar = [m for m in t.index if not m.startswith("pp_")][:3] + redes[:5]
+    mostrar = sorted(mostrar, key=lambda m: t.media[m])
+    inf.tabla(["Método", "Meses sueltos al azar", "Bloque de 6 meses", "Media"],
+              [[nombre(m), num(t.loc[m, "puntos_al_azar"]), num(t.loc[m, "bloque_6"]), num(t.media[m])] for m in mostrar],
+              anchos=[0.4, 0.2, 0.2, 0.2], colores=[["#e3edfb"] * 4 if not m.startswith("pp_") else ["white"] * 4
+                                                    for m in mostrar], tam=6.8)
+    inf.nota(f"Ninguna de las {len(redes)} redes mejora a Kalman; la mejor, FreTS, empata con la media estacional en meses "
+             "sueltos y pierde en bloques. Por eso PyPOTS no se repitió en el banco ampliado. Detalle en la parte II.")
+
+
 def hyperimpute(inf, d):
-    inf.titulo("10. Frente a HyperImpute")
-    inf.parrafo("HyperImpute es una librería de imputación de la Universidad de Cambridge (van der Schaar Lab). En la "
-                "comparación anterior, su mejor modelo fue missforest (bosques aleatorios), así que es el que se ha "
-                "probado aquí, con los mismos huecos, en una muestra de cada conjunto (300 series anuales y todas las "
-                "mensuales, trimestrales y diarias).")
+    inf.titulo("10. Frente a las alternativas externas (HyperImpute y PyPOTS)")
+    inf.parrafo("La herramienta se ha comparado con alternativas externas dos veces: en la primera prueba, con series "
+                "mensuales, se probaron todos los modelos de HyperImpute (14) y una criba de PyPOTS (46 redes); en el "
+                "banco ampliado, con 7 tipos de datos, el mejor de todos ellos (missforest de HyperImpute).")
+    alternativas_mensual(inf)
+    inf.titulo("Banco ampliado: missforest en los 7 tipos de datos", 2)
+    inf.parrafo("Con los mismos huecos, en una muestra de cada conjunto (300 series anuales y todas las mensuales, "
+                "trimestrales y diarias):", 8.5)
     dibujar, filas = g_hyperimpute(d)
     inf.grafico(0.36, dibujar)
     gana = sum(1 for _, a, b in filas if a < b)
@@ -997,7 +1077,7 @@ def tablas_escenarios(inf):
                 "del conjunto. En verde, el mejor de cada columna; en amarillo, los que se quedan a menos de un 5 % de "
                 "él. Los métodos van de menos a más error medio. HyperImpute (missforest) se probó en una muestra de "
                 "series: su fila se calcula solo en ellas, así que la comparación justa con él está en el apartado "
-                "«Frente a HyperImpute».", 8.3)
+                "«Frente a las alternativas externas».", 8.3)
     resultados = os.path.join(CARPETA, "resultados")
     for conj in CONJUNTOS:
         g = pd.read_csv(os.path.join(resultados, f"{conj}_resumen_global.csv"))
