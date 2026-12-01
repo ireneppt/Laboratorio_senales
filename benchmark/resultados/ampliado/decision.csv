@@ -1,0 +1,45 @@
+conjunto,grupo,ambito,recomendado,error,seguridad,empatados,segundo,error_segundo,gana_al_segundo_en_%,series
+anual,bloques,herramienta,pchip,0.301,empate,kalman,interpolacion,0.3027,56.2,1136
+anual,bloques,con HyperImpute,pchip,0.2927,empate,"interpolacion, kalman, kalman_explicativas",interpolacion,0.2937,53.7,300
+anual,"episodios (crisis, pandemia, invierno)",herramienta,pchip,0.4104,empate,"makima, kalman_explicativas",makima,0.4108,46.4,1136
+anual,"episodios (crisis, pandemia, invierno)",con HyperImpute,pchip,0.3714,empate,"kalman_explicativas, makima, polinomica",kalman_explicativas,0.3715,57.3,300
+anual,final de la serie,herramienta,media_movil_pond_atras,0.6206,empate,"media_movil_pond, interpolacion, makima, pchip, polinomica, ultimo_valor, kalman",media_movil_pond,0.6206,0.0,1016
+anual,final de la serie,con HyperImpute,kalman,0.6389,empate,"interpolacion, makima, polinomica, pchip, ultimo_valor, media_movil_pond, media_movil_pond_atras, hi_sklearn_missforest, kalman_explicativas, media_movil_atras, media_movil, regresion, regresion_estocastica",interpolacion,0.6437,58.7,269
+anual,puntos sueltos,herramienta,makima,0.3215,media,,pchip,0.3223,55.5,1136
+anual,puntos sueltos,con HyperImpute,makima,0.3113,empate,kalman_explicativas,pchip,0.3129,57.0,300
+anual_corta,bloques,herramienta,interpolacion,0.4653,media,,pchip,0.4677,53.5,1270
+anual_corta,"episodios (crisis, pandemia, invierno)",herramienta,polinomica,0.6692,media,,makima,0.679,55.8,1267
+anual_corta,final de la serie,herramienta,interpolacion,1.0795,empate,"makima, pchip, polinomica, ultimo_valor, em, regresion_estocastica, regresion",makima,1.0795,0.0,1143
+anual_corta,puntos sueltos,herramienta,interpolacion,0.4998,empate,makima,makima,0.5022,47.9,1270
+diaria,bloques,herramienta,kalman_explicativas,0.4075,media,,em,0.4343,58.3,24
+diaria,bloques,con HyperImpute,hi_sklearn_missforest,0.3986,empate,kalman_explicativas,kalman_explicativas,0.4075,45.8,24
+diaria,"episodios (crisis, pandemia, invierno)",herramienta,kalman_explicativas,0.2384,empate,"em, regresion",em,0.2523,50.0,24
+diaria,"episodios (crisis, pandemia, invierno)",con HyperImpute,kalman_explicativas,0.2384,empate,"em, regresion",em,0.2523,50.0,24
+diaria,final de la serie,herramienta,em,0.2785,empate,"regresion, kalman_explicativas",regresion,0.2787,25.0,24
+diaria,final de la serie,con HyperImpute,em,0.2785,empate,"regresion, kalman_explicativas",regresion,0.2787,25.0,24
+diaria,puntos sueltos,herramienta,kalman_explicativas,0.3535,alta,,regresion,0.4931,100.0,24
+diaria,puntos sueltos,con HyperImpute,kalman_explicativas,0.3535,alta,,regresion,0.4931,100.0,24
+mensual_ue,bloques,herramienta,kalman_explicativas,0.1913,empate,kalman,kalman,0.1935,46.2,78
+mensual_ue,bloques,con HyperImpute,kalman_explicativas,0.1913,empate,kalman,kalman,0.1935,46.2,78
+mensual_ue,"episodios (crisis, pandemia, invierno)",herramienta,kalman_explicativas,0.4643,media,,kalman,0.5383,73.1,78
+mensual_ue,"episodios (crisis, pandemia, invierno)",con HyperImpute,kalman_explicativas,0.4643,media,,kalman,0.5383,73.1,78
+mensual_ue,final de la serie,herramienta,kalman,0.2717,empate,kalman_explicativas,kalman_explicativas,0.281,50.0,78
+mensual_ue,final de la serie,con HyperImpute,kalman,0.2717,empate,kalman_explicativas,kalman_explicativas,0.281,50.0,78
+mensual_ue,puntos sueltos,herramienta,kalman_explicativas,0.1987,media,,kalman,0.2145,56.4,78
+mensual_ue,puntos sueltos,con HyperImpute,kalman_explicativas,0.1987,media,,kalman,0.2145,56.4,78
+mensual_ue_sa,bloques,herramienta,interpolacion,0.1633,empate,media_movil_pond,media_movil_pond,0.1641,57.0,79
+mensual_ue_sa,"episodios (crisis, pandemia, invierno)",herramienta,kalman_explicativas,0.573,media,,makima,0.6055,62.0,79
+mensual_ue_sa,final de la serie,herramienta,media_movil_pond,0.1953,empate,"media_movil_pond_atras, media_movil, media_movil_atras, kalman, interpolacion, makima, pchip, polinomica, ultimo_valor",media_movil_pond_atras,0.1953,0.0,79
+mensual_ue_sa,puntos sueltos,herramienta,interpolacion,0.1971,empate,kalman_explicativas,kalman_explicativas,0.1983,62.0,79
+trimestral_ue,bloques,herramienta,kalman_explicativas,0.1373,alta,,kalman,0.1628,81.0,137
+trimestral_ue,bloques,con HyperImpute,kalman_explicativas,0.1373,alta,,kalman,0.1628,81.0,137
+trimestral_ue,"episodios (crisis, pandemia, invierno)",herramienta,kalman_explicativas,0.238,media,,em,0.3599,78.1,137
+trimestral_ue,"episodios (crisis, pandemia, invierno)",con HyperImpute,kalman_explicativas,0.238,media,,em,0.3599,78.1,137
+trimestral_ue,final de la serie,herramienta,kalman,0.174,media,,kalman_explicativas,0.2064,54.0,137
+trimestral_ue,final de la serie,con HyperImpute,kalman,0.174,media,,kalman_explicativas,0.2064,54.0,137
+trimestral_ue,puntos sueltos,herramienta,kalman_explicativas,0.1341,media,,kalman,0.1819,73.0,137
+trimestral_ue,puntos sueltos,con HyperImpute,kalman_explicativas,0.1341,media,,kalman,0.1819,73.0,137
+trimestral_ue_sa,bloques,herramienta,kalman_explicativas,0.1234,alta,,interpolacion,0.146,84.0,131
+trimestral_ue_sa,"episodios (crisis, pandemia, invierno)",herramienta,kalman_explicativas,0.2199,media,,regresion,0.3381,71.0,131
+trimestral_ue_sa,final de la serie,herramienta,kalman,0.1525,empate,"kalman_explicativas, makima, interpolacion, pchip, polinomica, ultimo_valor",kalman_explicativas,0.1597,46.6,131
+trimestral_ue_sa,puntos sueltos,herramienta,kalman_explicativas,0.1171,media,,makima,0.1417,58.0,131

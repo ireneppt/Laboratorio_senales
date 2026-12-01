@@ -1,0 +1,53 @@
+largo,estacionalidad,suavidad,grupo,recomendado,error,seguridad,empatados,segundo,error_segundo,gana_al_segundo_en_%,series
+corta (<20 datos),sin estacionalidad,intermedia,bloques,makima,0.5191,empate,interpolacion,pchip,0.522,53.5,413
+corta (<20 datos),sin estacionalidad,intermedia,"episodios (crisis, pandemia, invierno)",polinomica,0.6471,media,,makima,0.6677,59.1,411
+corta (<20 datos),sin estacionalidad,intermedia,final de la serie,interpolacion,1.3683,empate,"makima, pchip, polinomica, ultimo_valor, em, regresion_estocastica, regresion",makima,1.3683,0.0,357
+corta (<20 datos),sin estacionalidad,intermedia,puntos sueltos,interpolacion,0.4674,empate,makima,makima,0.4702,52.3,413
+corta (<20 datos),sin estacionalidad,irregular,bloques,interpolacion,0.9343,media,,pchip,0.9514,73.0,315
+corta (<20 datos),sin estacionalidad,irregular,"episodios (crisis, pandemia, invierno)",polinomica,1.4426,empate,"makima, pchip, imputacion_multiple, em, regresion, regresion_estocastica",makima,1.4582,53.7,315
+corta (<20 datos),sin estacionalidad,irregular,final de la serie,media,1.3764,empate,mediana,mediana,1.3791,50.8,299
+corta (<20 datos),sin estacionalidad,irregular,puntos sueltos,interpolacion,1.1753,empate,"makima, pchip, em",makima,1.1826,50.2,315
+corta (<20 datos),sin estacionalidad,suave,bloques,makima,0.1426,media,,pchip,0.1452,53.9,542
+corta (<20 datos),sin estacionalidad,suave,"episodios (crisis, pandemia, invierno)",makima,0.2339,empate,"polinomica, interpolacion",pchip,0.2351,44.2,541
+corta (<20 datos),sin estacionalidad,suave,final de la serie,kalman,0.3581,media,,interpolacion,0.4782,65.7,487
+corta (<20 datos),sin estacionalidad,suave,puntos sueltos,makima,0.1312,empate,"kalman, interpolacion",kalman,0.1316,55.5,542
+larga (>60),estacionalidad fuerte,intermedia,bloques,kalman_explicativas,0.2931,empate,kalman,kalman,0.3147,60.0,15
+larga (>60),estacionalidad fuerte,intermedia,"episodios (crisis, pandemia, invierno)",kalman_explicativas,0.7512,alta,,kalman,0.9348,80.0,15
+larga (>60),estacionalidad fuerte,intermedia,final de la serie,kalman,0.3963,empate,kalman_explicativas,kalman_explicativas,0.4172,60.0,15
+larga (>60),estacionalidad fuerte,intermedia,puntos sueltos,kalman_explicativas,0.383,media,,kalman,0.4519,66.7,15
+larga (>60),estacionalidad fuerte,suave,bloques,kalman_explicativas,0.1372,media,,kalman,0.1526,72.2,115
+larga (>60),estacionalidad fuerte,suave,"episodios (crisis, pandemia, invierno)",kalman_explicativas,0.2874,alta,,kalman,0.4075,81.7,115
+larga (>60),estacionalidad fuerte,suave,final de la serie,kalman,0.1978,media,,kalman_explicativas,0.2189,48.7,115
+larga (>60),estacionalidad fuerte,suave,puntos sueltos,kalman_explicativas,0.1356,media,,kalman,0.1713,75.7,115
+larga (>60),estacionalidad media,intermedia,bloques,kalman_explicativas,0.4308,empate,kalman,kalman,0.4824,66.7,3
+larga (>60),estacionalidad media,intermedia,"episodios (crisis, pandemia, invierno)",kalman_explicativas,0.7294,empate,"pchip, makima, interpolacion, regresion, em, regresion_estocastica, imputacion_multiple, polinomica, ultimo_valor, media_estacional, media_movil_pond_atras, media_movil_atras",pchip,0.9964,33.3,3
+larga (>60),estacionalidad media,intermedia,final de la serie,kalman,0.2599,empate,"kalman_explicativas, imputacion_multiple, media_movil, media_movil_atras, media_movil_pond, media_movil_pond_atras, media_estacional, mediana",kalman_explicativas,0.296,66.7,3
+larga (>60),estacionalidad media,intermedia,puntos sueltos,kalman_explicativas,0.5072,alta,,kalman,0.658,100.0,3
+larga (>60),estacionalidad media,suave,bloques,kalman_explicativas,0.1388,media,,kalman,0.154,65.5,55
+larga (>60),estacionalidad media,suave,"episodios (crisis, pandemia, invierno)",kalman_explicativas,0.2934,media,,kalman,0.4396,74.5,55
+larga (>60),estacionalidad media,suave,final de la serie,kalman,0.1741,empate,kalman_explicativas,kalman_explicativas,0.1958,56.4,55
+larga (>60),estacionalidad media,suave,puntos sueltos,kalman_explicativas,0.125,media,,kalman,0.1503,50.9,55
+larga (>60),sin estacionalidad,intermedia,bloques,kalman_explicativas,0.4974,media,,media_movil_pond,0.5401,68.2,22
+larga (>60),sin estacionalidad,intermedia,"episodios (crisis, pandemia, invierno)",kalman_explicativas,0.7635,empate,"em, regresion",em,0.82,50.0,22
+larga (>60),sin estacionalidad,intermedia,final de la serie,regresion,0.5903,empate,"kalman_explicativas, em, kalman, media_movil, media_movil_atras, media_movil_pond, media_movil_pond_atras, imputacion_multiple, interpolacion, polinomica, pchip, ultimo_valor, makima",kalman_explicativas,0.6087,50.0,22
+larga (>60),sin estacionalidad,intermedia,puntos sueltos,kalman_explicativas,0.5413,media,,interpolacion,0.625,72.7,22
+larga (>60),sin estacionalidad,irregular,bloques,em,0.4178,empate,"regresion, kalman_explicativas",regresion,0.4194,58.3,12
+larga (>60),sin estacionalidad,irregular,"episodios (crisis, pandemia, invierno)",em,0.3273,media,,imputacion_multiple,0.3789,83.3,12
+larga (>60),sin estacionalidad,irregular,final de la serie,regresion,0.2244,empate,"em, imputacion_multiple, kalman_explicativas",em,0.2347,58.3,12
+larga (>60),sin estacionalidad,irregular,puntos sueltos,kalman_explicativas,0.5207,empate,"em, regresion",em,0.5438,75.0,12
+larga (>60),sin estacionalidad,suave,bloques,kalman_explicativas,0.1251,media,,interpolacion,0.1399,68.3,227
+larga (>60),sin estacionalidad,suave,"episodios (crisis, pandemia, invierno)",kalman_explicativas,0.2809,media,,pchip,0.4012,80.6,227
+larga (>60),sin estacionalidad,suave,final de la serie,kalman_explicativas,0.1541,empate,"interpolacion, makima, polinomica, pchip, ultimo_valor, kalman, media_movil_pond, media_movil_pond_atras",interpolacion,0.1552,53.3,227
+larga (>60),sin estacionalidad,suave,puntos sueltos,kalman_explicativas,0.1123,media,,makima,0.125,55.9,227
+media (20-60),sin estacionalidad,intermedia,bloques,pchip,0.5092,empate,"interpolacion, kalman_explicativas",interpolacion,0.51,41.7,252
+media (20-60),sin estacionalidad,intermedia,"episodios (crisis, pandemia, invierno)",polinomica,0.5448,empate,"makima, pchip",makima,0.5481,57.9,252
+media (20-60),sin estacionalidad,intermedia,final de la serie,interpolacion,1.0727,empate,"makima, pchip, polinomica, ultimo_valor, media_movil, media_movil_atras, media_movil_pond, media_movil_pond_atras",makima,1.0727,0.0,217
+media (20-60),sin estacionalidad,intermedia,puntos sueltos,makima,0.4541,media,,pchip,0.457,56.7,252
+media (20-60),sin estacionalidad,irregular,bloques,kalman_explicativas,0.8794,empate,"media_movil_pond, interpolacion",media_movil_pond,0.8943,51.0,151
+media (20-60),sin estacionalidad,irregular,"episodios (crisis, pandemia, invierno)",regresion,1.4453,empate,"regresion_estocastica, kalman_explicativas, em, imputacion_multiple",regresion_estocastica,1.4554,68.2,151
+media (20-60),sin estacionalidad,irregular,final de la serie,mediana,1.0603,empate,"media, em",media,1.078,56.2,146
+media (20-60),sin estacionalidad,irregular,puntos sueltos,kalman_explicativas,1.1962,empate,"interpolacion, pchip, media_movil_pond, makima, em",interpolacion,1.2275,53.6,151
+media (20-60),sin estacionalidad,suave,bloques,makima,0.1019,empate,kalman,kalman,0.1022,43.7,733
+media (20-60),sin estacionalidad,suave,"episodios (crisis, pandemia, invierno)",makima,0.1191,media,,pchip,0.1205,53.2,733
+media (20-60),sin estacionalidad,suave,final de la serie,interpolacion,0.2955,empate,"makima, pchip, polinomica, ultimo_valor, kalman",makima,0.2955,0.0,653
+media (20-60),sin estacionalidad,suave,puntos sueltos,makima,0.0884,empate,kalman,kalman,0.0889,53.5,733
