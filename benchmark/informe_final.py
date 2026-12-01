@@ -453,6 +453,50 @@ def tablas_resumen(inf, d, dm):
     inf.nota("«¿Quién gana?»: Herramienta = su mejor método tiene menos error que HyperImpute y la diferencia no es "
              "casualidad; Empate = la diferencia podría ser casualidad. HyperImpute solo se probó en mensual, trimestral, "
              "anual (300 series) y diaria.")
+    tabla_resumen_variables(inf, d)
+
+
+CORTO_METODO = {"kalman_explicativas": "Kalman + expl.", "kalman": "Kalman", "interpolacion": "Lineal",
+                "media_movil_pond": "M. móvil pond.", "media_movil_pond_atras": "M. móvil pond. (ant.)",
+                "polinomica": "Spline", "siguiente_valor": "Siguiente valor", "ultimo_valor": "Último valor"}
+
+
+def tabla_resumen_variables(inf, d):
+    """Tabla resumen 3: cada variable (filas) en cada tipo de datos (columnas), con el método que gana."""
+    v = d["por_variable"]
+    inf.titulo("Tabla resumen 3. Cada variable: qué método gana en cada tipo de datos", 3)
+    inf.parrafo("Las mismas variables pueden aparecer en varios tipos de datos (el paro es mensual, trimestral y anual). "
+                "Cada celda dice el método con menos error medio en esa variable y su error. Verde: gana Kalman; "
+                "amarillo: gana otro método; «·»: la variable no está en ese tipo de datos.", 8.2)
+    mejor = {}
+    for conj in CONJUNTOS:
+        t = v.loc[conj].unstack()
+        for var in t.index:
+            fila = t.loc[var].dropna().sort_values()
+            mejor[(var, conj)] = (fila.index[0], fila.iloc[0])
+    variables = sorted({var for var, _ in mejor},
+                       key=lambda x: (nombre_variable("anual" if x in conjuntos.INDICADORES else "mensual_ue", x)[0], x))
+    filas, colores = [], []
+    for var in variables:
+        conj_ref = next(c for c in CONJUNTOS if (var, c) in mejor)
+        tema, desc = nombre_variable(conj_ref, var)
+        fila, col = [tema, desc.split(",")[0]], ["white", "white"]
+        for conj in CONJUNTOS:
+            if (var, conj) in mejor:
+                m, e = mejor[(var, conj)]
+                fila.append(f"{CORTO_METODO.get(m, nombre(m))}\n({num(e)})")
+                col.append(VERDE if m.startswith("kalman") else AMARILLO)
+            else:
+                fila.append("·")
+                col.append("white")
+        filas.append(fila)
+        colores.append(col)
+    inf.tabla(["Tema", "Variable", *(CORTO[c] for c in CONJUNTOS)], filas,
+              anchos=[0.09, 0.19] + [0.72 / len(CONJUNTOS)] * len(CONJUNTOS), colores=colores, tam=5.6,
+              alineacion=["left", "left"] + ["center"] * len(CONJUNTOS))
+    inf.nota("Error medio de todos los escenarios de la variable (media de sus series), con los métodos de la "
+             "herramienta. El detalle, con el segundo método y cómo quedan Kalman y la interpolación, está en el apartado "
+             "«Por variable».")
 
 
 def introduccion(inf, d=None, dm=None):
