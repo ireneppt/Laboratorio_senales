@@ -10,6 +10,7 @@ Escribe benchmark/informe_final.pdf. Solo lee resultados ya calculados:
 """
 import datetime
 import os
+import re
 import sys
 
 import matplotlib
@@ -55,6 +56,35 @@ TEXTO_SEG = {"alta": "seguridad alta", "media": "seguridad media", "empate": "em
 
 def nombre(m):
     return ic.nombre(m) if isinstance(m, str) else "—"
+
+
+class InformeNumerado(Informe):
+    """Como Informe, pero numera los apartados seguidos (las secciones del informe anterior traen su propio número,
+    que aquí se sustituye) y permite renombrar alguno."""
+    RENOMBRAR = {"Resumen y veredicto": "Resumen del estudio mensual",
+                 "Qué método usar en cada caso": "Qué método usar con series mensuales (detalle)",
+                 "Por tipo de serie": "Por serie: comercio, producción industrial y paro"}
+
+    def __init__(self, pdf):
+        self.apartado = 0
+        super().__init__(pdf)
+
+    def titulo(self, t, nivel=1, pagina_nueva=True):
+        if nivel == 1:
+            t = re.sub(r"^\d+\.\s*", "", t)
+            t = self.RENOMBRAR.get(t, t)
+            self.apartado += 1
+            t = f"{self.apartado}. {t}"
+        super().titulo(t, nivel, pagina_nueva)
+
+    def parte(self, titulo, texto):
+        """Una página de separación entre partes."""
+        self.nueva()
+        self.y = 0.62
+        self.fig.text(IZQ, self.y, titulo, fontsize=22, fontweight="bold", va="top", linespacing=1.3)
+        self.y -= 0.11
+        self.parrafo(texto, 10.5, color=GRIS_OSCURO)
+        self.nueva()
 
 
 # =============================================================== datos
@@ -266,19 +296,22 @@ def portada(inf):
     inf.y = 0.8
     inf.fig.text(IZQ, inf.y, "Qué método de imputación\nusar con cada tipo de datos", fontsize=24, fontweight="bold", va="top")
     inf.fig.text(IZQ, inf.y - 0.11, "Informe final del banco de pruebas ampliado: 7 conjuntos de datos reales (diarios, "
-                 "mensuales,\ntrimestrales y anuales), más de 150.000 casos, y comprobación externa con MATLAB y R",
+                 "mensuales,\ntrimestrales y anuales), más de 120.000 casos, y comprobación externa con MATLAB y R",
                  fontsize=11, color=GRIS_OSCURO, va="top")
     inf.fig.text(IZQ, inf.y - 0.17, f"Laboratorio de señales · {datetime.date.today().strftime('%d/%m/%Y')}", fontsize=9,
                  color=GRIS_OSCURO, va="top")
     inf.y = 0.55
     inf.titulo("Contenido", 2)
-    inf.numerada([
-        "Resumen: la tabla de decisión", "Guía rápida: cómo elegir el método para una serie nueva",
-        "Por qué la herramienta lo hace bien", "Cómo se ha hecho y cómo leer la seguridad", "Los datos: 7 conjuntos",
-        "Los huecos: 4 grupos de escenarios", "Resultados por tipo de datos", "Por características de la serie",
-        "¿Cambia algo al desestacionalizar?", "Frente a HyperImpute", "Comprobación externa con MATLAB y R",
-        "Limitaciones", "Anexo: archivos y cómo repetirlo",
-    ], tam=9.5)
+    inf.parrafo("Parte I. Qué método usar con cada tipo de datos (7 conjuntos, más de 120.000 casos)", 9.5, negrita=True)
+    inf.parrafo("La tabla de decisión, la guía para series nuevas, por qué la herramienta lo hace bien, los datos, los "
+                "resultados por tipo de datos y por características, el efecto de desestacionalizar, HyperImpute y la "
+                "comprobación con MATLAB y R en las tres frecuencias.", 8.8, sangria=0.02)
+    inf.parrafo("Parte II. Estudio detallado con series mensuales (el informe anterior, completo)", 9.5, negrita=True)
+    inf.parrafo("Proceso, cómo se mide el error, los 14 escenarios dibujados, los 19 métodos explicados, las "
+                "comprobaciones a mano (12 meses sueltos, bloque de 6 meses, crisis de 2008), escenario a escenario con "
+                "el porqué, por serie, intervalos, tiempos y la criba de 46 redes de PyPOTS.", 8.8, sangria=0.02)
+    inf.parrafo("Parte III. Tablas de errores por escenario, limitaciones y anexo", 9.5, negrita=True)
+    inf.parrafo("Para cada conjunto, el error de cada método en cada escenario; y cómo repetirlo todo.", 8.8, sangria=0.02)
 
 
 def resumen(inf, d):
@@ -394,7 +427,7 @@ def herramienta_bien(inf, d):
         "detectaron los 5.",
         "Acierta más que la alternativa externa más fuerte. Frente a HyperImpute (missforest, el mejor de sus modelos "
         "en la comparación anterior), el mejor método de la herramienta gana o empata en todos los tipos de datos "
-        "(apartado 10).",
+        "(apartado «Frente a HyperImpute»).",
     ], tam=8.5)
     inf.tabla(["Comprobación", "Mensual", "Trimestral", "Anual"], [
         ["Casos de huecos", *(str(c[n]["casos"]) for n in c)],
@@ -669,23 +702,78 @@ def anexo(inf):
         ["benchmark/lanzar_noche.sh", "Todas las ejecuciones, una detrás de otra (unas 17 h)", "bash benchmark/lanzar_noche.sh"],
         ["benchmark/analisis_ampliado.py", "Características, ranking con seguridad y decisión",
          "C:\\vb\\Scripts\\python.exe benchmark/analisis_ampliado.py"],
-        ["benchmark/resultados/ampliado/decision.csv", "La tabla de decisión (apartado 1)", "(lo genera el análisis)"],
-        ["benchmark/resultados/ampliado/por_tipo.csv", "La tabla por características (apartado 8)", "(ídem)"],
+        ["benchmark/resultados/ampliado/decision.csv", "La tabla de decisión (parte I)", "(lo genera el análisis)"],
+        ["benchmark/resultados/ampliado/por_tipo.csv", "La tabla por características (parte I)", "(ídem)"],
         ["benchmark/resultados/ampliado/ranking.csv", "Todos los métodos, con intervalo y seguridad", "(ídem)"],
         ["benchmark/exportar_escenarios.py", "Casos para MATLAB y R", "--conjunto anual --repeticiones 2"],
         ["benchmark/comprobacion/comprobar_escenarios.m / .R", "Comprobación externa", "con carpeta = escenarios_<conjunto>"],
         ["benchmark/informe_final.py", "Este informe", "C:\\vb\\Scripts\\python.exe benchmark/informe_final.py"],
-        ["benchmark/informe_completo.pdf", "El informe anterior (series mensuales, PyPOTS, tests)", "—"],
+        ["tests/test_contra_referencias.py, test_contra_r.py, test_imputacion_kalman.py",
+         "Tests contra scipy, pandas, statsmodels y R", ".venv\\Scripts\\python.exe -m pytest"],
+        ["benchmark/exportar_comprobacion.py; comprobacion/comprobar.m, comprobar_aleatorios.R, comprobar_kalman.R",
+         "Comprobación a mano (3 casos de España)", "Run en MATLAB / Source en R"],
+        ["benchmark/informe_completo.py", "La parte II por separado (informe anterior)",
+         "C:\\vb\\Scripts\\python.exe benchmark/informe_completo.py"],
     ], anchos=[0.36, 0.34, 0.3], tam=6.4, alineacion=["left", "left", "left"])
     inf.parrafo("Fuentes: Eurostat (API de difusión; tablas sts, une, prc_hicp, ei_bsco y namq), Banco Mundial (API de "
                 "WDI) y el conjunto Beijing Multi-Site Air Quality (UCI, vía TSDB).", 8)
 
 
+ESC_CORTO = {"puntos_al_azar": "MCAR", "puntos_mar": "MAR", "puntos_mnar_bajos": "MNAR\nbajos",
+             "crisis_2008": "Crisis\n2008", "pandemia_2020": "Pande-\nmia 2020", "invierno_2016": "Invierno\n2016",
+             "final": "Final"}
+
+
+def tablas_escenarios(inf):
+    """Para cada conjunto, el error medio de cada método en cada escenario (con HyperImpute donde se probó)."""
+    import comparar
+    inf.titulo("Errores por escenario en cada conjunto")
+    inf.parrafo("El error medio (RMSE estandarizado) de cada método en cada escenario, en todas las series y repeticiones "
+                "del conjunto. En verde, el mejor de cada columna; en amarillo, los que se quedan a menos de un 5 % de "
+                "él. Los métodos van de menos a más error medio. HyperImpute (missforest) se probó en una muestra de "
+                "series: su fila se calcula solo en ellas, así que la comparación justa con él está en el apartado "
+                "«Frente a HyperImpute».", 8.3)
+    resultados = os.path.join(CARPETA, "resultados")
+    for conj in CONJUNTOS:
+        g = pd.read_csv(os.path.join(resultados, f"{conj}_resumen_global.csv"))
+        ruta_hi = os.path.join(resultados, f"{conj}_hi_resumen_global.csv")
+        if os.path.exists(ruta_hi):
+            hi = pd.read_csv(ruta_hi)
+            g = pd.concat([g, hi[hi.metodo.str.startswith("hi_")]])
+        tabla = g.pivot_table(index="metodo", columns="escenario", values="rmse_est")
+        escenarios = [e for e in comparar.escenarios_de(conj) if e in tabla.columns]
+        tabla = tabla[escenarios]
+        tabla = tabla.loc[tabla.mean(axis=1).sort_values().index]
+        corto, medio, largo = conjuntos.CONFIG[conj]["bloques"]
+        unidad = {"anual": "a", "anual_corta": "a", "diaria": "d"}.get(conj, "m" if "mensual" in conj else "t")
+        nombres = {**ESC_CORTO, "bloque_corto": f"Bloque\n{corto} {unidad}", "bloque_medio": f"Bloque\n{medio} {unidad}",
+                   "bloque_largo": f"Bloque\n{largo} {unidad}"}
+        mejor = tabla.min()
+        filas, colores = [], []
+        for m, fila in tabla.iterrows():
+            filas.append([nombre(m)] + [num(v) for v in fila])
+            colores.append(["white"] + [GRIS_F if np.isnan(v) else VERDE if v == mejor[e] else
+                                        (AMARILLO if v <= 1.05 * mejor[e] else "white") for e, v in fila.items()])
+        inf.sitio(0.2)
+        inf.titulo(TITULO[conj], 2)
+        ancho_m = 0.22
+        inf.tabla(["Método"] + [nombres.get(e, e) for e in escenarios], filas,
+                  anchos=[ancho_m] + [(1 - ancho_m) / len(escenarios)] * len(escenarios), colores=colores, tam=5.8,
+                  alineacion=["left"] + ["center"] * len(escenarios))
+    inf.nota("Unidades de los bloques: m = meses, t = trimestres, a = años, d = días. «—»: el método no imputa en ese "
+             "escenario (p. ej. la media estacional en las series anuales).")
+
+
 def main():
     d = cargar()
+    dm = ic.cargar_todo()                                   # los datos del estudio mensual (parte II)
     with PdfPages(SALIDA) as pdf:
-        inf = Informe(pdf)
+        inf = InformeNumerado(pdf)
         portada(inf)
+        inf.parte("Parte I\nQué método usar con cada tipo de datos",
+                  "7 conjuntos de datos reales (mensuales, trimestrales, anuales y diarios, con y sin desestacionalizar), "
+                  "19 métodos de la herramienta y HyperImpute, más de 120.000 casos. Para cada tipo de datos y de hueco, "
+                  "el método recomendado y con qué seguridad; y por qué la herramienta lo calcula bien.")
         resumen(inf, d)
         guia(inf, d)
         herramienta_bien(inf, d)
@@ -697,6 +785,30 @@ def main():
         desestacionalizar(inf, d)
         hyperimpute(inf, d)
         comprobacion_externa(inf, d)
+        inf.parte("Parte II\nEstudio detallado con series mensuales",
+                  "El primer estudio, completo: 18 series mensuales de Eurostat (6 países × comercio minorista, "
+                  "producción industrial y paro), 14 escenarios (9 propios y 5 de PyGrinder), las comprobaciones a mano "
+                  "en MATLAB y R, la comparación con HyperImpute y la criba de PyPOTS. Aquí se explica cada método y "
+                  "cada escenario en detalle, con gráficos de los huecos y de lo que imputa cada método.")
+        ic.resumen(inf, dm)
+        ic.proceso(inf)
+        ic.medida(inf)
+        ic.datos(inf, dm)
+        ic.escenarios(inf, dm)
+        ic.metodos(inf)
+        ic.comprobacion1(inf)
+        ic.comprobacion2(inf, dm)
+        ic.comprobacion3(inf, dm)
+        ic.precision(inf, dm)
+        ic.por_escenario(inf, dm)
+        ic.por_serie(inf, dm)
+        ic.intervalos(inf, dm)
+        ic.pypots(inf, dm)
+        ic.recomendaciones(inf)
+        inf.parte("Parte III\nTablas, limitaciones y anexo",
+                  "El error de cada método en cada escenario de cada conjunto, lo que el estudio no cubre y cómo "
+                  "repetirlo todo.")
+        tablas_escenarios(inf)
         limitaciones(inf)
         anexo(inf)
         inf.cerrar()
