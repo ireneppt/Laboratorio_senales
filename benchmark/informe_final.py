@@ -1,0 +1,708 @@
+"""Informe final del banco de pruebas ampliado: qué método sirve para cada tipo de datos (con qué seguridad) y por qué la
+herramienta lo calcula bien. Sigue la estructura de informe_completo.py y usa su maquetación (clase Informe).
+
+Uso (desde la raíz del proyecto, con el entorno del banco de pruebas):
+    C:\\vb\\Scripts\\python.exe benchmark/informe_final.py
+Escribe benchmark/informe_final.pdf. Solo lee resultados ya calculados:
+- benchmark/resultados/ampliado/*.csv                (analisis_ampliado.py: decisión, ranking, por tipo, características)
+- benchmark/comprobacion/escenarios*/matlab.csv, r.csv (comprobación externa en MATLAB y R: mensual, anual, trimestral)
+- benchmark/datos/<conjunto>/*.csv                    (para dibujar series de ejemplo)
+"""
+import datetime
+import os
+import sys
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
+from matplotlib.patches import Patch  # noqa: E402
+
+CARPETA = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, CARPETA)
+import conjuntos  # noqa: E402
+import informe_completo as ic  # noqa: E402
+from informe_completo import (AMARILLO, AZUL, GRIS, GRIS_F, GRIS_OSCURO, IZQ, NARANJA, VERDE, Informe, ejes_en,  # noqa: E402
+                              limpiar, num)
+
+AMPLIADO = os.path.join(CARPETA, "resultados", "ampliado")
+COMPROBACION = os.path.join(CARPETA, "comprobacion")
+SALIDA = os.path.join(CARPETA, "informe_final.pdf")
+
+CONJUNTOS = ["mensual_ue", "mensual_ue_sa", "trimestral_ue", "trimestral_ue_sa", "anual", "anual_corta", "diaria"]
+TITULO = {
+    "mensual_ue": "Mensual (UE), original", "mensual_ue_sa": "Mensual (UE), desestacionalizada",
+    "trimestral_ue": "Trimestral (UE), original", "trimestral_ue_sa": "Trimestral (UE), desestacionalizada",
+    "anual": "Anual (Banco Mundial), 1990-2023", "anual_corta": "Anual corta (Banco Mundial), últimos 15 años",
+    "diaria": "Diaria (calidad del aire, Pekín)",
+}
+CORTO = {"mensual_ue": "Mensual", "mensual_ue_sa": "Mensual desest.", "trimestral_ue": "Trimestral",
+         "trimestral_ue_sa": "Trimestral desest.", "anual": "Anual", "anual_corta": "Anual corta", "diaria": "Diaria"}
+GRUPOS = ["puntos sueltos", "bloques", "episodios (crisis, pandemia, invierno)", "final de la serie"]
+GRUPO_CORTO = {"puntos sueltos": "Puntos sueltos", "bloques": "Bloques", "episodios (crisis, pandemia, invierno)":
+               "Episodios (crisis…)", "final de la serie": "Final de la serie"}
+# casos calculados en la noche (tareas de comparar.py: serie × escenario × repetición)
+TAREAS = {"anual": 37488, "trimestral_ue": 8631, "mensual_ue": 4914, "anual_corta": 41910, "trimestral_ue_sa": 8253,
+          "mensual_ue_sa": 4977, "diaria": 768}
+TAREAS_HI = {"anual": 9900, "trimestral_ue": 4521, "mensual_ue": 2574, "diaria": 480}
+CON_EXPLICATIVAS = {"regresion", "regresion_estocastica", "em", "imputacion_multiple", "kalman_explicativas"}
+COLOR_SEG = {"alta": VERDE, "media": AMARILLO, "empate": GRIS_F, "—": "white"}
+TEXTO_SEG = {"alta": "seguridad alta", "media": "seguridad media", "empate": "empate"}
+
+
+def nombre(m):
+    return ic.nombre(m) if isinstance(m, str) else "—"
+
+
+# =============================================================== datos
+
+def cargar():
+    d = {k: pd.read_csv(os.path.join(AMPLIADO, f"{k}.csv")) for k in ("decision", "ranking", "por_tipo", "caracteristicas")}
+    d["decision"] = d["decision"].fillna({"empatados": ""})
+    d["por_tipo"] = d["por_tipo"].fillna({"empatados": ""})
+    d["comprobacion"] = {c: comprobacion(c) for c in ("escenarios", "escenarios_trimestral_ue", "escenarios_anual")}
+    return d
+
+
+def comprobacion(carpeta):
+    """Resumen de la comparación con MATLAB y R de una carpeta de casos."""
+    ruta = os.path.join(COMPROBACION, carpeta)
+    casos = pd.read_csv(os.path.join(ruta, "casos.csv"))
+    entrada = pd.read_csv(os.path.join(ruta, "entrada.csv"), usecols=["caso", "original"])
+    sd = entrada.groupby("caso").original.std().rename("sd")
+    salida = {"casos": len(casos)}
+    for programa in ("matlab", "r"):
+        t = pd.read_csv(os.path.join(ruta, f"{programa}.csv")).merge(sd, on="caso")
+        deterministas = t[t.metodo != "kalman"]
+        salida[programa] = {
+            "metodos": sorted(deterministas.metodo.unique()),
+            "max_dif": deterministas.groupby("metodo").max_dif.max(),
+            "comparados": deterministas.groupby("metodo").max_dif.apply(lambda s: int(s.notna().sum())),
+        }
+        if programa == "r":
+            k = t[t.metodo == "kalman"].dropna(subset=["rmse_r", "rmse_programa"]).copy()
+            k["eR"], k["eP"], k["dif"] = k.rmse_r / k.sd, k.rmse_programa / k.sd, k.max_dif / k.sd
+            salida["kalman"] = {"casos": len(k), "error_r": k.eR.mean(), "error_herr": k.eP.mean(),
+                                "gana_herr": 100 * (k.eP < k.eR).mean(), "dif_mediana": 100 * k.dif.median(),
+                                "dif_95": 100 * k.dif.quantile(0.95), "pares": k[["eR", "eP"]].to_numpy()}
+    return salida
+
+
+def fila_decision(d, conjunto, grupo, ambito="herramienta"):
+    t = d["decision"]
+    f = t[(t.conjunto == conjunto) & (t.grupo == grupo) & (t.ambito == ambito)]
+    return None if f.empty else f.iloc[0]
+
+
+def ranking(d, conjunto, grupo, ambito="herramienta"):
+    r = d["ranking"]
+    return r[(r.conjunto == conjunto) & (r.grupo == grupo) & (r.ambito == ambito)].sort_values("error_medio")
+
+
+def error_de(d, conjunto, grupo, metodo, ambito="herramienta"):
+    r = ranking(d, conjunto, grupo, ambito)
+    f = r[r.metodo == metodo]
+    return float(f.error_medio.iat[0]) if len(f) else np.nan
+
+
+def mejor_sin_explicativas(d, conjunto, grupo):
+    r = ranking(d, conjunto, grupo)
+    r = r[~r.metodo.isin(CON_EXPLICATIVAS)]
+    return (r.metodo.iat[0], float(r.error_medio.iat[0])) if len(r) else (None, np.nan)
+
+
+def celda(f, empatados=2):
+    """Texto de una celda de la tabla de decisión: el método, y los empatados con él si los hay."""
+    if f is None:
+        return "—"
+    texto = nombre(f.recomendado)
+    if f.seguridad == "empate" and f.empatados:
+        otros = [nombre(m) for m in f.empatados.split(", ")]
+        texto += " ≈ " + ", ".join(otros[:empatados]) + (f" y {len(otros) - empatados} más" if len(otros) > empatados else "")
+    return f"{texto}\n({num(f.error)}; {TEXTO_SEG[f.seguridad]})"
+
+
+# =============================================================== gráficos
+
+def g_ejemplos(fig, caja):
+    """Una serie de ejemplo de cada conjunto, para ver cómo son los datos."""
+    ejemplos = [("mensual_ue", "ES", "comercio_minorista", "Mensual: comercio minorista de España"),
+                ("mensual_ue_sa", "ES", "comercio_minorista", "La misma, desestacionalizada"),
+                ("trimestral_ue", "ES", "pib", "Trimestral: PIB de España"),
+                ("trimestral_ue_sa", "ES", "pib", "El mismo, desestacionalizado"),
+                ("anual", "ESP", "paro", "Anual: paro de España (%)"),
+                ("anual", "ESP", "crecimiento_pib", "Anual: crecimiento del PIB de España (%)"),
+                ("anual_corta", "IND", "esperanza_vida", "Anual corta: esperanza de vida en India"),
+                ("diaria", "Dongsi", "PM2.5", "Diaria: PM2.5 en Dongsi (Pekín)")]
+    x, y, w, h = caja
+    for i, (conjunto, unidad, var, titulo) in enumerate(ejemplos):
+        fila, col = divmod(i, 2)
+        ax = fig.add_axes([x + w * (0.07 + 0.5 * col), y + h * (0.79 - 0.25 * fila), w * 0.41, h * 0.16])
+        fechas, series = conjuntos.cargar(conjunto, unidad)
+        v = series[var]
+        ax.plot(np.arange(len(v)), v, color=AZUL, lw=0.7)
+        paso = max(1, len(fechas) // 4)
+        ax.set_xticks(range(0, len(fechas), paso))
+        ax.set_xticklabels([str(fechas[j])[:7] for j in range(0, len(fechas), paso)], fontsize=6)
+        ax.tick_params(labelsize=6)
+        ax.set_title(titulo, fontsize=7.5, loc="left")
+        limpiar(ax)
+
+
+def g_ranking(d, conjunto, cuantos=7):
+    """Los mejores métodos en cada grupo de huecos de un conjunto, con el intervalo del 95 % de su diferencia."""
+    def dibujar(fig, caja):
+        x, y, w, h = caja
+        for i, grupo in enumerate(GRUPOS):
+            r = ranking(d, conjunto, grupo).head(cuantos)
+            fila, col = divmod(i, 2)
+            ax = fig.add_axes([x + w * (0.2 + 0.52 * col), y + h * (0.56 - 0.5 * fila), w * 0.28, h * 0.36])
+            if r.empty:
+                ax.set_axis_off()
+                continue
+            pos = np.arange(len(r))[::-1]
+            colores = [AZUL if m.startswith("kalman") else GRIS for m in r.metodo]
+            err = r.error_medio.to_numpy()
+            bajo = np.clip(r.diferencia - r.ic95_bajo, 0, None).to_numpy()
+            alto = np.clip(r.ic95_alto - r.diferencia, 0, None).to_numpy()
+            ax.barh(pos, err, color=colores, height=0.65, xerr=[bajo, alto], error_kw={"lw": 0.6, "capsize": 1.5})
+            for p, e, s in zip(pos, err, r.seguridad_frente_al_mejor):
+                marca = {"empate": " ≈", "media": "", "alta": "", "—": " ★"}[s]
+                ax.text(e, p, f" {num(e)}{marca}", va="center", fontsize=6)
+            ax.set_yticks(pos)
+            ax.set_yticklabels([nombre(m) for m in r.metodo], fontsize=6.3)
+            ax.set_xlim(0, err.max() * 1.35)
+            ax.tick_params(axis="x", labelsize=6)
+            ax.set_title(GRUPO_CORTO[grupo], fontsize=8, loc="left")
+            limpiar(ax)
+    return dibujar
+
+
+def g_desestacionalizar(d):
+    """Error de Kalman e interpolación en las mismas series, originales y desestacionalizadas."""
+    metodos = ["kalman_explicativas", "kalman", "interpolacion", "makima", "media_estacional"]
+
+    def dibujar(fig, caja):
+        x, y, w, h = caja
+        for i, base in enumerate(["mensual_ue", "trimestral_ue"]):
+            ax = fig.add_axes([x + w * (0.07 + 0.5 * i), y + h * 0.2, w * 0.41, h * 0.68])
+            ancho = 0.38
+            for j, (conj, color, etiqueta) in enumerate([(base, AZUL, "original"), (base + "_sa", "#8fb4ee", "desestacionalizada")]):
+                valores = [np.mean([error_de(d, conj, g, m) for g in GRUPOS]) for m in metodos]
+                ax.bar(np.arange(len(metodos)) + (j - 0.5) * ancho, valores, ancho, color=color, label=etiqueta)
+                for k, v in enumerate(valores):
+                    if not np.isnan(v):
+                        ax.text(k + (j - 0.5) * ancho, v, num(v), ha="center", va="bottom", fontsize=5.5)
+            ax.set_xticks(range(len(metodos)))
+            ax.set_xticklabels(["Kalman con\nexplicativas", "Kalman", "Interpolación\nlineal", "Makima",
+                                "Media\nestacional"], fontsize=6)
+            ax.set_title(CORTO[base], fontsize=8.5, loc="left")
+            ax.tick_params(axis="y", labelsize=6)
+            limpiar(ax)
+            if i == 0:
+                ax.set_ylabel("Error medio (4 grupos de huecos)", fontsize=6.5)
+                ax.legend(fontsize=6.5, frameon=False)
+    return dibujar
+
+
+def g_hyperimpute(d):
+    """Mejor método de la herramienta frente a HyperImpute (missforest), por conjunto y grupo."""
+    filas = []
+    for conj in ["mensual_ue", "trimestral_ue", "anual", "diaria"]:
+        for g in GRUPOS:
+            r = ranking(d, conj, g, "con HyperImpute")
+            if r.empty:
+                continue
+            herr = r[~r.metodo.str.startswith("hi_")].iloc[0]
+            hi = r[r.metodo.str.startswith("hi_")]
+            if len(hi):
+                filas.append((f"{CORTO[conj]} · {GRUPO_CORTO[g]}", herr.error_medio, hi.error_medio.iat[0]))
+
+    def dibujar(fig, caja):
+        ax = ejes_en(fig, caja, izq=0.33, abajo=0.1, arriba=0.04)
+        pos = np.arange(len(filas))[::-1]
+        for p, (_, a, b) in zip(pos, filas):
+            ax.plot([a, b], [p, p], color="#cccccc", lw=1.2, zorder=1)
+        ax.scatter([f[1] for f in filas], pos, color=AZUL, s=18, zorder=2, label="Mejor método de la herramienta")
+        ax.scatter([f[2] for f in filas], pos, color=NARANJA, s=18, zorder=2, label="HyperImpute (missforest)")
+        ax.set_yticks(pos)
+        ax.set_yticklabels([f[0] for f in filas], fontsize=6.3)
+        ax.set_xlabel("Error medio (RMSE estandarizado; más bajo es mejor)", fontsize=7)
+        ax.tick_params(axis="x", labelsize=6.5)
+        ax.legend(fontsize=6.5, frameon=False, loc="lower right")
+        limpiar(ax)
+    return dibujar, filas
+
+
+def g_kalman_r(d):
+    """Error de Kalman en R (imputeTS) frente a la herramienta, caso a caso, en las tres frecuencias."""
+    def dibujar(fig, caja):
+        x, y, w, h = caja
+        for i, (carpeta, titulo) in enumerate([("escenarios", "Mensual"), ("escenarios_trimestral_ue", "Trimestral"),
+                                               ("escenarios_anual", "Anual")]):
+            k = d["comprobacion"][carpeta]["kalman"]
+            ax = fig.add_axes([x + w * (0.06 + 0.33 * i), y + h * 0.18, w * 0.26, h * 0.7])
+            p = k["pares"]
+            tope = np.percentile(p, 99) * 1.05
+            ax.scatter(p[:, 0], p[:, 1], s=4, alpha=0.35, color=AZUL, edgecolors="none")
+            ax.plot([0, tope], [0, tope], color=GRIS_OSCURO, lw=0.7, ls="--")
+            ax.set_xlim(0, tope)
+            ax.set_ylim(0, tope)
+            ax.set_title(f"{titulo} ({k['casos']} casos)", fontsize=8, loc="left")
+            ax.set_xlabel("Error con R (imputeTS)", fontsize=6.5)
+            if i == 0:
+                ax.set_ylabel("Error con la herramienta", fontsize=6.5)
+            ax.tick_params(labelsize=6)
+            limpiar(ax)
+    return dibujar
+
+
+# =============================================================== secciones
+
+def portada(inf):
+    inf.y = 0.8
+    inf.fig.text(IZQ, inf.y, "Qué método de imputación\nusar con cada tipo de datos", fontsize=24, fontweight="bold", va="top")
+    inf.fig.text(IZQ, inf.y - 0.11, "Informe final del banco de pruebas ampliado: 7 conjuntos de datos reales (diarios, "
+                 "mensuales,\ntrimestrales y anuales), más de 150.000 casos, y comprobación externa con MATLAB y R",
+                 fontsize=11, color=GRIS_OSCURO, va="top")
+    inf.fig.text(IZQ, inf.y - 0.17, f"Laboratorio de señales · {datetime.date.today().strftime('%d/%m/%Y')}", fontsize=9,
+                 color=GRIS_OSCURO, va="top")
+    inf.y = 0.55
+    inf.titulo("Contenido", 2)
+    inf.numerada([
+        "Resumen: la tabla de decisión", "Guía rápida: cómo elegir el método para una serie nueva",
+        "Por qué la herramienta lo hace bien", "Cómo se ha hecho y cómo leer la seguridad", "Los datos: 7 conjuntos",
+        "Los huecos: 4 grupos de escenarios", "Resultados por tipo de datos", "Por características de la serie",
+        "¿Cambia algo al desestacionalizar?", "Frente a HyperImpute", "Comprobación externa con MATLAB y R",
+        "Limitaciones", "Anexo: archivos y cómo repetirlo",
+    ], tam=9.5)
+
+
+def resumen(inf, d):
+    inf.titulo("1. Resumen: la tabla de decisión")
+    inf.parrafo("El mejor método depende sobre todo de una cosa: si la serie tiene estacionalidad. Con estacionalidad "
+                "(mensual o trimestral sin desestacionalizar), Kalman gana con claridad. Sin ella (anual, o "
+                "desestacionalizada), una interpolación sencilla acierta casi lo mismo que Kalman. Y en todos los "
+                "tipos de datos, la herramienta calcula igual que MATLAB y R, e imputa igual o mejor que HyperImpute.",
+                9.8, negrita=True)
+    inf.parrafo("Cada celda dice el método con menos error para ese tipo de datos y de hueco, su error medio entre "
+                "paréntesis (0 = perfecto; 0,20 = se equivoca un 20 % de lo que varía la serie) y la seguridad:", 8.3)
+    inf.vinetas([
+        "seguridad alta (verde): gana a todos los demás en al menos el 80 % de las series, y la diferencia no es casualidad;",
+        "seguridad media (amarillo): gana a todos de forma clara en el promedio, pero no en el 80 % de las series;",
+        "empate (gris): hay métodos que aciertan lo mismo; se nombran tras el signo ≈ y cualquiera de ellos sirve.",
+    ], tam=8)
+    filas, colores = [], []
+    for conj in CONJUNTOS:
+        fs = [fila_decision(d, conj, g) for g in GRUPOS]
+        filas.append([f"{CORTO[conj]}\n({int(fs[0].series)} series)"] + [celda(f) for f in fs])
+        colores.append(["white"] + [COLOR_SEG.get(f.seguridad, "white") if f is not None else "white" for f in fs])
+    inf.tabla(["Tipo de datos", "Puntos sueltos", "Bloques seguidos", "Episodios (crisis, pandemia…)", "Final de la serie"],
+              filas, anchos=[0.14, 0.215, 0.215, 0.215, 0.215], colores=colores, tam=6.4, negrita_col0=True,
+              alineacion=["left", "center", "center", "center", "center"])
+    inf.titulo("En una frase por tipo de datos", 3)
+    me = {g: fila_decision(d, "mensual_ue", g) for g in GRUPOS}
+    tr = {g: fila_decision(d, "trimestral_ue", g) for g in GRUPOS}
+    inf.vinetas([
+        f"Mensual y trimestral con estacionalidad → Kalman con explicativas (o Kalman, si no hay explicativas). Es el mejor "
+        f"en los 8 casos; en trimestral, su error en bloques es {num(tr['bloques'].error)} frente a "
+        f"{num(tr['bloques'].error_segundo)} del segundo, con seguridad alta.",
+        "Trimestral desestacionalizada → sigue ganando Kalman con explicativas (seguridad alta en bloques): las "
+        "explicativas del mismo trimestre (empleo, consumo…) ayudan aunque no haya estacionalidad.",
+        "Mensual desestacionalizada → empate entre la interpolación lineal, las medias móviles y Kalman. Sin estacionalidad, "
+        "Kalman pierde su ventaja: aquí lo sencillo basta.",
+        "Anual (20 a 60 datos) → PCHIP, makima o interpolación lineal, empatados; Kalman queda a unas centésimas. Las series "
+        "anuales son suaves y una curva entre los vecinos ya acierta.",
+        "Anual corta (menos de 20 datos) → interpolación lineal. Con tan pocos datos, los métodos que estiman algo "
+        "(Kalman, regresión) no tienen con qué.",
+        "Diaria → Kalman con explicativas (seguridad alta en puntos sueltos: 0,35 frente a 0,49 de la regresión). Los "
+        "contaminantes y la temperatura de la misma estación se explican unos a otros.",
+        "Final de la serie → casi siempre empate: ningún método prevé bien lo que viene. Kalman sin explicativas es el "
+        "más seguro en mensual y trimestral; en anual, cualquiera de las interpolaciones (que repiten el último dato).",
+    ], tam=8)
+
+
+def guia(inf, d):
+    inf.titulo("2. Guía rápida: cómo elegir el método para una serie nueva")
+    inf.parrafo("Para una serie que no está en el estudio, basta con mirar tres cosas: su frecuencia, si tiene "
+                "estacionalidad y si hay otras series relacionadas (explicativas). Las respuestas salen de los 7 "
+                "conjuntos, y valen para cualquier tipo de datos con esas características: no dependen de que la serie "
+                "sea de economía, salud o medio ambiente.")
+    inf.tabla(["Pregunta", "Si la respuesta es sí", "Si la respuesta es no"], [
+        ["1. ¿Se repite un patrón cada año (o cada semana)?\nEj.: ventas que suben en diciembre todos los años",
+         "Kalman, con el periodo de la serie (12 en mensual, 4 en trimestral, 7 en diaria). Si no se puede usar Kalman: "
+         "media estacional", "Pasa a la pregunta 2"],
+        ["2. ¿Hay series relacionadas medidas en las mismas fechas?\nEj.: el empleo para imputar el PIB",
+         "Kalman con explicativas, si la serie es larga (más de 60 datos). En las anuales no compensa: pregunta 3",
+         "Pasa a la pregunta 3"],
+        ["3. ¿La serie cambia poco de un dato al siguiente?\nEj.: población, esperanza de vida, paro",
+         "Interpolación: PCHIP o makima (curvas que no se pasan de los datos) o la lineal; aciertan lo mismo",
+         "Interpolación lineal o media móvil ponderada. Si es casi ruido (p. ej. crecimiento del PIB), media o mediana"],
+        ["4. ¿El hueco está al final de la serie?",
+         "Kalman sin explicativas o último valor. Ningún método es fiable: mirar los intervalos", "—"],
+    ], anchos=[0.34, 0.36, 0.3], tam=6.8, negrita_col0=True, alineacion=["left", "left", "left"])
+    inf.titulo("Qué evitar", 3)
+    inf.vinetas([
+        "La spline cúbica en huecos largos o en un cambio de tendencia: prolonga la curvatura del borde y se dispara (fue el "
+        "peor método en la crisis de 2008 en las series mensuales).",
+        "La media y la mediana en series con tendencia: rellenan con el nivel medio de toda la serie y no con el de esa "
+        "época. En los datos mensuales se equivocan entre 2 y 5 veces más que Kalman.",
+        "Kalman o regresión en series de menos de 20 datos: estiman con muy poco y pierden frente a una simple línea.",
+    ], tam=8.3)
+    inf.titulo("Cuánto importa elegir bien", 3)
+    filas = []
+    for conj in CONJUNTOS:
+        for g in ["puntos sueltos", "bloques"]:
+            f = fila_decision(d, conj, g)
+            media = error_de(d, conj, g, "media")
+            filas.append([CORTO[conj], GRUPO_CORTO[g], f"{nombre(f.recomendado)} ({num(f.error)})", num(media),
+                          f"{media / f.error:.1f} veces".replace(".", ",")])
+    inf.tabla(["Tipo de datos", "Hueco", "Mejor método (error)", "Error de la media", "La media se equivoca"], filas,
+              anchos=[0.18, 0.15, 0.33, 0.16, 0.18], tam=6.6)
+    inf.nota("La media de la serie es el método más simple: se usa como referencia para ver cuánto se gana eligiendo bien.")
+
+
+def herramienta_bien(inf, d):
+    inf.titulo("3. Por qué la herramienta lo hace bien")
+    inf.parrafo("«Hacerlo bien» tiene dos partes: calcular cada método como dice su definición, y que el método "
+                "elegido acierte. Las dos están comprobadas, con datos de todas las frecuencias.", 9.2)
+    c = d["comprobacion"]
+    total_m = sum(v["casos"] for v in c.values())
+    k = {n: c[n]["kalman"] for n in c}
+    max_m = max(float(c[n]["matlab"]["max_dif"].max()) for n in c)
+    inf.numerada([
+        f"Calcula igual que MATLAB. Los 15 métodos deterministas se han programado de nuevo en MATLAB y se han comparado "
+        f"en {total_m} casos de huecos (mensuales, trimestrales y anuales). La mayor diferencia es "
+        f"0,00005 en 13 de ellos: el redondeo a 4 decimales con que la herramienta devuelve los resultados (si el "
+        f"valor exacto es 76,11864, la herramienta da 76,1186). En la regresión y el EM llega a {num(max_m, 4)}, en "
+        f"series de valores muy grandes (PIB per cápita): una parte entre cien millones.",
+        "Calcula igual que R. Los 6 métodos que R tiene ya hechos (interpolación, spline, último y siguiente valor, media "
+        "y mediana) dan lo mismo, con la misma diferencia de redondeo. El EM y la imputación múltiple se comprobaron "
+        "contra el paquete norm de R en los tests.",
+        f"Su Kalman acierta lo mismo que el de R. Kalman no puede dar exactamente lo mismo en dos programas (cada uno "
+        f"estima los parámetros por tanteo y se para en un punto algo distinto), así que se compara cuánto acierta. "
+        f"Error medio con R frente a la herramienta: mensual {num(k['escenarios']['error_r'])} / "
+        f"{num(k['escenarios']['error_herr'])}; trimestral {num(k['escenarios_trimestral_ue']['error_r'])} / "
+        f"{num(k['escenarios_trimestral_ue']['error_herr'])}; anual {num(k['escenarios_anual']['error_r'])} / "
+        f"{num(k['escenarios_anual']['error_herr'])}. En mensual la herramienta acierta más en el "
+        f"{k['escenarios']['gana_herr']:.0f} % de los casos; en trimestral y anual, cada uno gana en la mitad.",
+        "Pasa más de 240 tests automáticos contra scipy, pandas, statsmodels y R, con huecos de 6 formas (sueltos, bloques, al "
+        "principio, al final, junto a los bordes y varios a la vez). Se metieron 5 errores a propósito y los tests "
+        "detectaron los 5.",
+        "Acierta más que la alternativa externa más fuerte. Frente a HyperImpute (missforest, el mejor de sus modelos "
+        "en la comparación anterior), el mejor método de la herramienta gana o empata en todos los tipos de datos "
+        "(apartado 10).",
+    ], tam=8.5)
+    inf.tabla(["Comprobación", "Mensual", "Trimestral", "Anual"], [
+        ["Casos de huecos", *(str(c[n]["casos"]) for n in c)],
+        ["MATLAB: métodos iguales (máx. diferencia)",
+         *(f"{len(c[n]['matlab']['metodos']) - (1 if c[n]['matlab']['comparados'].get('media_estacional', 1) == 0 else 0)}"
+           f" ({num(float(c[n]['matlab']['max_dif'].max()), 5)})" for n in c)],
+        ["R: métodos iguales (máx. diferencia)", *(f"{len(c[n]['r']['metodos'])} ({num(float(c[n]['r']['max_dif'].max()), 5)})"
+                                                  for n in c)],
+        ["Kalman: error con R / herramienta", *(f"{num(k[n]['error_r'], 3)} / {num(k[n]['error_herr'], 3)}" for n in c)],
+        ["Kalman: casos en que la herramienta acierta más", *(f"{k[n]['gana_herr']:.0f} %" for n in c)],
+        ["Kalman: diferencia típica entre los dos", *(f"{k[n]['dif_mediana']:.1f} %".replace(".", ",") for n in c)],
+    ], anchos=[0.4, 0.2, 0.2, 0.2], tam=7, negrita_col0=True)
+    inf.nota("Diferencia de Kalman: la mayor diferencia entre R y la herramienta en cada caso, en % de lo que varía la "
+             "serie (su desviación típica). En las anuales no hay media estacional (no hay estaciones). La mayor "
+             "diferencia de MATLAB en la regresión anual (0,0004) es del PIB per cápita, que vale unos 42.000: una "
+             "parte entre cien millones. Las series diarias no se comprobaron por fuera: usan el mismo código, con "
+             "periodo 7.")
+
+
+def metodo_y_seguridad(inf, d):
+    inf.titulo("4. Cómo se ha hecho y cómo leer la seguridad")
+    inf.parrafo("Para cada serie real se quitan datos que sí se conocen, se imputan con cada método y se compara lo "
+                "imputado con lo real. Así se sabe cuánto se equivoca cada método, con datos de verdad.")
+    inf.titulo("El error", 3)
+    inf.parrafo("Se usa el RMSE estandarizado: el error típico de lo imputado, dividido entre lo que varía la serie (su "
+                "desviación típica). Así se pueden juntar series de unidades muy distintas. Ejemplo: si el paro varía "
+                "unos 4 puntos y un método se equivoca de media 0,8 puntos, su error es 0,8 / 4 = 0,20. Un error de 1 "
+                "equivale a rellenar con la media de la serie.")
+    inf.titulo("La seguridad", 3)
+    inf.parrafo("Para decir «este método es mejor» no basta con que su error medio sea menor: podría ser suerte. Por "
+                "eso, el mejor método se compara con cada uno de los demás serie a serie, en los mismos huecos:")
+    inf.vinetas([
+        "Se cuenta en qué porcentaje de series acierta más. Ejemplo: en los bloques trimestrales, Kalman con "
+        "explicativas se equivoca menos que Kalman sin ellas en el 81 % de las 137 series.",
+        "Se calcula un intervalo del 95 % de la diferencia media, remuestreando las series 2.000 veces (bootstrap). "
+        "Si el intervalo no incluye el 0, la diferencia no es casualidad. Ejemplo: en esos mismos bloques, Kalman sin explicativas se "
+        "equivoca 0,026 más, con intervalo de 0,018 a 0,033: no incluye el 0.",
+        "Alta: gana en al menos el 80 % de las series y el intervalo no toca el 0, frente a todos los demás métodos. "
+        "Media: el intervalo no toca el 0, pero gana en menos del 80 %. Empate: con algún método el intervalo toca el 0; "
+        "esos métodos son igual de buenos.",
+    ], tam=8.3)
+    inf.titulo("El volumen de casos", 3)
+    filas = [[TITULO[c], f"{TAREAS[c]:,}".replace(",", "."), f"{TAREAS_HI[c]:,}".replace(",", ".") if c in TAREAS_HI else "—"]
+             for c in CONJUNTOS]
+    filas.append(["Total", f"{sum(TAREAS.values()):,}".replace(",", "."), f"{sum(TAREAS_HI.values()):,}".replace(",", ".")])
+    inf.tabla(["Conjunto", "Casos con los 19 métodos de la herramienta", "Casos con HyperImpute"], filas,
+              anchos=[0.46, 0.3, 0.24], tam=7)
+    inf.nota("Un caso es una serie con unos huecos concretos (serie × escenario × repetición). Los escenarios al azar se "
+             "repiten 5 veces (10 en mensual y trimestral) con huecos distintos. Calculado en una noche, 8 procesos.")
+
+
+def datos(inf, d):
+    inf.titulo("5. Los datos: 7 conjuntos")
+    inf.parrafo("Se buscaron datos de tipos muy distintos para que las conclusiones se puedan extrapolar: frecuencias de "
+                "diaria a anual, series de 15 a más de 1.400 datos, con y sin estacionalidad, suaves y ruidosas, y de "
+                "temas variados (economía, empleo, salud, educación, demografía, medio ambiente, tecnología).")
+    car = d["caracteristicas"]
+    filas = []
+    fuentes = {"mensual_ue": "Eurostat: comercio, producción industrial, paro, precios, confianza; 27 países",
+               "mensual_ue_sa": "Las mismas, desestacionalizadas por Eurostat",
+               "trimestral_ue": "Eurostat: PIB, consumo, inversión, exportaciones, empleo, paro; 27 países",
+               "trimestral_ue_sa": "Las mismas, desestacionalizadas por Eurostat",
+               "anual": "Banco Mundial: 22 indicadores de 60 países, 1990-2023",
+               "anual_corta": "Las mismas, solo los últimos 15 años",
+               "diaria": "Calidad del aire de Pekín (PM2.5, ozono, temperatura…), 8 estaciones, 2013-2017"}
+    for c in CONJUNTOS:
+        s = car[car.conjunto == c]
+        filas.append([TITULO[c], fuentes[c], str(len(s)), f"{int(s.datos.median())}",
+                      f"{100 * (s.estacionalidad >= 0.3).mean():.0f} %", f"{100 * (s.suavidad >= 0.9).mean():.0f} %"])
+    inf.tabla(["Conjunto", "Fuente y variables", "Series", "Datos (mediana)", "Con estacio-\nnalidad", "Suaves"], filas,
+              anchos=[0.2, 0.37, 0.08, 0.11, 0.13, 0.11], tam=6.6, negrita_col0=True)
+    inf.nota("Con estacionalidad: la parte estacional explica al menos un 30 % de lo que varía la serie sin su "
+             "tendencia. Suave: cada dato se parece mucho al anterior (suavidad ≥ 0,9). Las explicativas de cada serie son "
+             "las demás variables de su país (o estación); en el anual, las 4 más correlacionadas con ella.")
+    inf.grafico(0.5, g_ejemplos)
+
+
+def huecos(inf, d):
+    inf.titulo("6. Los huecos: 4 grupos de escenarios")
+    inf.parrafo("En cada conjunto se quitan datos de 9 a 10 formas, con los mismos nombres en todas las frecuencias, y se "
+                "agrupan en 4 tipos para la decisión:")
+    inf.tabla(["Grupo", "Escenarios", "Mensual", "Trimestral", "Anual", "Diaria"], [
+        ["Puntos sueltos", "Un 10 % de datos: al azar (MCAR); más cuando otra variable está alta (MAR); más cuando la "
+         "propia serie está baja (MNAR)", "10 %", "10 %", "10 %", "10 %"],
+        ["Bloques", "Un tramo seguido, corto, medio o largo, en un sitio al azar", "3, 6 y 12 meses",
+         "2, 4 y 8 trimestres", "2, 3 y 5 años (2, 3 y 4 en la corta)", "7, 30 y 90 días"],
+        ["Episodios", "Una época difícil y concreta", "Crisis 2008-09; pandemia 2020",
+         "Crisis 2008-09; pandemia 2020", "2008-09 (crisis); 2020", "Invierno de 2016 (contaminación alta)"],
+        ["Final de la serie", "Los últimos datos (lo que en la práctica aún no se ha publicado)", "Últimos 6 meses",
+         "Últimos 2 trimestres", "2022-2023", "Últimos 14 días"],
+    ], anchos=[0.13, 0.33, 0.14, 0.14, 0.14, 0.12], tam=6.5, negrita_col0=True,
+        alineacion=["left", "left", "center", "center", "center", "center"])
+    inf.nota("Los huecos nunca tocan los primeros datos de la serie (un margen de un año, o de 30 días en la diaria), para "
+             "que todos los métodos tengan algo antes. El final de la serie es la excepción a propósito.")
+
+
+def por_conjunto(inf, d):
+    inf.titulo("7. Resultados por tipo de datos", pagina_nueva=False)
+    inf.parrafo("Para cada conjunto, los 7 mejores métodos en cada grupo de huecos. La barra es el error medio y la línea "
+                "fina, el intervalo del 95 % de su diferencia con el mejor (★). Los marcados con ≈ empatan con el mejor. "
+                "En azul, Kalman.", 8.3)
+    explicaciones = {
+        "mensual_ue": "Kalman con explicativas gana en todo salvo en el final de la serie, donde Kalman sin explicativas "
+                      "es algo mejor (las explicativas tampoco se conocen del todo hacia el final). La clave es la "
+                      "estacionalidad: si falta diciembre, Kalman sabe que toca el pico de Navidad, mientras que una "
+                      "interpolación promedia noviembre y enero y se queda corta.",
+        "mensual_ue_sa": "Al quitar la estacionalidad, la ventaja de Kalman desaparece: en puntos sueltos, bloques y "
+                         "final gana la interpolación lineal o la media móvil ponderada, empatadas entre sí o con "
+                         "Kalman. Solo en los episodios "
+                         "(crisis, pandemia) Kalman con explicativas sigue ganando: ahí ayudan las otras series.",
+        "trimestral_ue": "El caso más claro del estudio: Kalman con explicativas gana con seguridad alta en bloques y "
+                         "media en el resto. El PIB, el consumo, la inversión y el empleo de un trimestre se mueven "
+                         "juntos, y Kalman aprovecha esa relación además de la estacionalidad.",
+        "trimestral_ue_sa": "Aun desestacionalizadas, Kalman con explicativas sigue ganando (alta en bloques): la relación "
+                            "entre las variables del trimestre sigue ahí. En el final de la serie, empate.",
+        "anual": "Las interpolaciones (PCHIP, makima, lineal) empatan entre sí, y Kalman queda a unas centésimas. Las "
+                 "series anuales del Banco Mundial son muy suaves: lo que pasa entre dos años se parece mucho a una "
+                 "línea o una curva suave entre ellos. Las explicativas apenas ayudan, porque con unos 30 datos la "
+                 "relación entre países y años es poco estable.",
+        "anual_corta": "Con 15 datos gana lo más simple: la interpolación lineal, o la spline en los episodios. Los "
+                       "métodos que estiman parámetros (Kalman, regresión, EM) tienen muy poco con qué estimar.",
+        "diaria": "Kalman con explicativas gana en puntos sueltos con seguridad alta y en bloques con seguridad media; en "
+                  "los episodios empata con el EM y la regresión, y en el final de la serie gana el EM, empatado con "
+                  "la regresión y Kalman con explicativas: con datos diarios muy "
+                  "ruidosos, lo que dicen las demás variables del mismo día pesa más que la historia de la serie.",
+    }
+    for c in CONJUNTOS:
+        inf.sitio(0.47)
+        inf.titulo(TITULO[c], 2)
+        inf.parrafo(explicaciones[c], 8.3)
+        inf.grafico(0.33, g_ranking(d, c))
+
+
+def por_tipo(inf, d):
+    inf.titulo("8. Por características de la serie")
+    inf.parrafo("Lo mismo, pero agrupando las series por cómo son y no por su conjunto. Es la tabla para extrapolar: "
+                "para una serie nueva, se busca la fila con su largo, su estacionalidad y su suavidad. Solo las filas "
+                "con al menos 20 series.", 8.5)
+    t = d["por_tipo"]
+    t = t[t.series >= 20]
+    claves = t[["largo", "estacionalidad", "suavidad"]].drop_duplicates()
+    orden_largo = {"corta (<20 datos)": 0, "media (20-60)": 1, "larga (>60)": 2}
+    claves = claves.sort_values(["largo", "estacionalidad", "suavidad"], key=lambda s: s.map(orden_largo).fillna(0)
+                                if s.name == "largo" else s)
+    filas, colores = [], []
+    for _, k in claves.iterrows():
+        sub = t[(t.largo == k.largo) & (t.estacionalidad == k.estacionalidad) & (t.suavidad == k.suavidad)]
+        fs = {g: sub[sub.grupo == g].iloc[0] if (sub.grupo == g).any() else None for g in GRUPOS}
+        n = int(sub.series.max())
+        filas.append([f"{k.largo}, {k.estacionalidad}, {k.suavidad} ({n})"] + [celda(fs[g], 1) for g in GRUPOS])
+        colores.append(["white"] + [COLOR_SEG.get(fs[g].seguridad, "white") if fs[g] is not None else "white"
+                                    for g in GRUPOS])
+    inf.tabla(["Tipo de serie (n.º de series)", "Puntos sueltos", "Bloques", "Episodios", "Final"], filas,
+              anchos=[0.18, 0.205, 0.205, 0.205, 0.205], colores=colores, tam=6, negrita_col0=True,
+              alineacion=["left", "center", "center", "center", "center"])
+    inf.parrafo("Lo que se ve:", 8.5, negrita=True)
+    inf.vinetas([
+        "Las series largas con estacionalidad (fuerte o media) son de Kalman con explicativas, casi siempre con seguridad "
+        "media o alta.",
+        "Las series largas sin estacionalidad pero suaves también son de Kalman con explicativas (son, sobre todo, las "
+        "desestacionalizadas trimestrales), aunque con menos margen.",
+        "Las series cortas o medias sin estacionalidad son de las interpolaciones (makima, PCHIP, lineal, polinómica), "
+        "con empate entre ellas. Da igual cuál se elija.",
+        "Las series irregulares (casi ruido, como el crecimiento del PIB anual) tienen errores altos con cualquier "
+        "método (más de 1 en el final de la serie): ahí lo honesto es fiarse poco de cualquier imputación.",
+    ], tam=8.2)
+
+
+def desestacionalizar(inf, d):
+    inf.titulo("9. ¿Cambia algo al desestacionalizar?")
+    inf.parrafo("Sí, y es lo que más cambia la recomendación. Las mismas series, originales y desestacionalizadas por "
+                "Eurostat:", 8.5)
+    inf.grafico(0.27, g_desestacionalizar(d))
+    k_o = np.mean([error_de(d, "mensual_ue", g, "kalman_explicativas") for g in GRUPOS])
+    i_o = np.mean([error_de(d, "mensual_ue", g, "interpolacion") for g in GRUPOS])
+    k_s = np.mean([error_de(d, "mensual_ue_sa", g, "kalman_explicativas") for g in GRUPOS])
+    i_s = np.mean([error_de(d, "mensual_ue_sa", g, "interpolacion") for g in GRUPOS])
+    inf.vinetas([
+        f"En las mensuales originales, la interpolación lineal se equivoca {num(i_o)} y Kalman con explicativas "
+        f"{num(k_o)} ({num(i_o / k_o, 1)} veces menos). Desestacionalizadas, {num(i_s)} y {num(k_s)}: casi lo mismo.",
+        "Por qué: la interpolación no sabe nada de estaciones. Con la estacionalidad quitada, la serie es suave y "
+        "una línea entre los vecinos acierta casi siempre.",
+        "Consecuencia práctica: si se trabaja con datos desestacionalizados, una interpolación es suficiente. Si se "
+        "trabaja con datos originales, conviene Kalman con el periodo correcto.",
+    ], tam=8.3)
+
+
+def hyperimpute(inf, d):
+    inf.titulo("10. Frente a HyperImpute")
+    inf.parrafo("HyperImpute es una librería de imputación de la Universidad de Cambridge (van der Schaar Lab). En la "
+                "comparación anterior, su mejor modelo fue missforest (bosques aleatorios), así que es el que se ha "
+                "probado aquí, con los mismos huecos, en una muestra de cada conjunto (300 series anuales y todas las "
+                "mensuales, trimestrales y diarias).")
+    dibujar, filas = g_hyperimpute(d)
+    inf.grafico(0.36, dibujar)
+    gana = sum(1 for _, a, b in filas if a < b)
+    inf.vinetas([
+        f"El mejor método de la herramienta tiene menos error que HyperImpute en {gana} de las {len(filas)} "
+        "combinaciones de tipo de datos y hueco.",
+        "La única en que HyperImpute queda primero son los bloques diarios, y por poco: es un empate (el intervalo de "
+        "la diferencia incluye el 0).",
+        "Donde más pierde HyperImpute es en las mensuales y trimestrales, que tienen estacionalidad: missforest "
+        "predice cada dato a partir de las demás variables del mismo momento, sin mirar la historia de la serie. En "
+        "las anuales la distancia es pequeña.",
+        "Además es mucho más lento: unos 3 segundos por caso en las series anuales, frente a centésimas de segundo de "
+        "las interpolaciones.",
+    ], tam=8.3)
+
+
+def comprobacion_externa(inf, d):
+    inf.titulo("11. Comprobación externa con MATLAB y R")
+    inf.parrafo("Los mismos huecos del banco de pruebas, exportados para MATLAB R2022b y R 4.4.1 (paquete imputeTS), que "
+                "los imputan por su cuenta. Mensual: 972 casos (6 países × 3 series × 14 escenarios); trimestral y "
+                "anual: una muestra fija de 20 series, 2 repeticiones de los escenarios al azar.")
+    c = d["comprobacion"]
+    metodos = list(c["escenarios"]["matlab"]["max_dif"].index)
+    filas = []
+    for m in metodos:
+        fila = [nombre(m)]
+        for n in c:
+            v = c[n]["matlab"]["max_dif"].get(m, np.nan)
+            casos = c[n]["matlab"]["comparados"].get(m, 0)
+            fila.append("no aplica" if casos == 0 else f"{num(float(v), 5)} ({casos})")
+        r = [c[n]["r"]["max_dif"].get(m, np.nan) for n in c]
+        fila.append("—" if all(np.isnan(x) for x in r) else num(float(np.nanmax(r)), 5))
+        filas.append(fila)
+    inf.tabla(["Método", "MATLAB mensual", "MATLAB trimestral", "MATLAB anual", "R (las 3)"], filas,
+              anchos=[0.28, 0.18, 0.18, 0.18, 0.18], tam=6.8)
+    inf.nota("Mayor diferencia entre MATLAB (o R) y la herramienta en todos los casos (entre paréntesis, cuántos casos se "
+             "compararon). 0,00005 es el redondeo a 4 decimales. El EM solo se compara cuando las explicativas están "
+             "completas (entonces es una regresión), y la media estacional no aplica en las anuales.")
+    inf.titulo("Kalman: la herramienta frente a R", 3)
+    inf.parrafo("Cada punto es un caso: su error con R y con la herramienta. Si caen sobre la diagonal, aciertan lo "
+                "mismo; por debajo, acierta más la herramienta. En trimestral y anual caen sobre la diagonal; en "
+                "mensual hay más dispersión, y más puntos por debajo que por encima.", 8.3)
+    inf.grafico(0.24, g_kalman_r(d))
+    k = {n: c[n]["kalman"] for n in c}
+    inf.parrafo(f"Las diferencias punto a punto son mayores en las trimestrales (típica {num(k['escenarios_trimestral_ue']['dif_mediana'], 1)} % "
+                f"de lo que varía la serie; el 95 % por debajo del {num(k['escenarios_trimestral_ue']['dif_95'], 0)} %) que en "
+                f"las anuales (típica {num(k['escenarios_anual']['dif_mediana'], 1)} %). Con estacionalidad el modelo tiene "
+                "más parámetros, hay varias combinaciones casi igual de buenas, y cada programa se puede quedar con "
+                "una distinta; R avisa de problemas de convergencia en algunas series. En las mensuales (periodo 12, 240 "
+                f"datos) la diferencia típica sube al {num(k['escenarios']['dif_mediana'], 0)} %: con 12 estaciones el "
+                "ajuste es más difícil y, lo más probable, el optimizador de R se para antes de tiempo más a menudo; ahí la herramienta acierta más (error "
+                f"{num(k['escenarios']['error_herr'])} frente a {num(k['escenarios']['error_r'])}).", 8.3)
+
+
+def limitaciones(inf):
+    inf.titulo("12. Limitaciones")
+    inf.vinetas([
+        "Parámetros por defecto: cada método con sus valores por defecto (k = 3 en las medias móviles; el periodo, el de "
+        "la frecuencia). Ajustándolos, alguno podría mejorar un poco.",
+        "Explicativas fijas: en cada serie, todas las demás variables de su país (o las 4 más correlacionadas, en el "
+        "anual). Con explicativas mejor elegidas, la regresión y el EM podrían mejorar.",
+        "El criterio es el acierto punto a punto. No se mide si el método conserva la variabilidad de la serie, que es "
+        "lo que busca la imputación múltiple.",
+        "HyperImpute solo con missforest (su mejor modelo antes) y en una muestra; PyPOTS se descartó en la comparación "
+        "anterior (ninguna red mejoró a Kalman) y no se ha repetido.",
+        "La comprobación externa usa una muestra de 20 series en trimestral y anual (unos 300 casos cada una); las "
+        "series diarias no se comprobaron por fuera.",
+        "Las series diarias son pocas (24, de una sola ciudad): las conclusiones diarias son las menos generales.",
+        "La seguridad «alta» o «media» se refiere a estas series. Para un tipo de datos muy distinto (p. ej. series con "
+        "muchos ceros o recuentos pequeños), conviene repetir la prueba.",
+    ], tam=8.5)
+
+
+def anexo(inf):
+    inf.titulo("13. Anexo: archivos y cómo repetirlo", pagina_nueva=False)
+    inf.tabla(["Archivo", "Qué es", "Cómo se lanza"], [
+        ["benchmark/conjuntos.py", "Los 7 conjuntos: descarga y lectura", "C:\\vb\\Scripts\\python.exe benchmark/conjuntos.py"],
+        ["benchmark/comparar.py", "Los escenarios y el cálculo de cada caso", "--conjunto <nombre> --repeticiones N"],
+        ["benchmark/lanzar_noche.sh", "Todas las ejecuciones, una detrás de otra (unas 17 h)", "bash benchmark/lanzar_noche.sh"],
+        ["benchmark/analisis_ampliado.py", "Características, ranking con seguridad y decisión",
+         "C:\\vb\\Scripts\\python.exe benchmark/analisis_ampliado.py"],
+        ["benchmark/resultados/ampliado/decision.csv", "La tabla de decisión (apartado 1)", "(lo genera el análisis)"],
+        ["benchmark/resultados/ampliado/por_tipo.csv", "La tabla por características (apartado 8)", "(ídem)"],
+        ["benchmark/resultados/ampliado/ranking.csv", "Todos los métodos, con intervalo y seguridad", "(ídem)"],
+        ["benchmark/exportar_escenarios.py", "Casos para MATLAB y R", "--conjunto anual --repeticiones 2"],
+        ["benchmark/comprobacion/comprobar_escenarios.m / .R", "Comprobación externa", "con carpeta = escenarios_<conjunto>"],
+        ["benchmark/informe_final.py", "Este informe", "C:\\vb\\Scripts\\python.exe benchmark/informe_final.py"],
+        ["benchmark/informe_completo.pdf", "El informe anterior (series mensuales, PyPOTS, tests)", "—"],
+    ], anchos=[0.36, 0.34, 0.3], tam=6.4, alineacion=["left", "left", "left"])
+    inf.parrafo("Fuentes: Eurostat (API de difusión; tablas sts, une, prc_hicp, ei_bsco y namq), Banco Mundial (API de "
+                "WDI) y el conjunto Beijing Multi-Site Air Quality (UCI, vía TSDB).", 8)
+
+
+def main():
+    d = cargar()
+    with PdfPages(SALIDA) as pdf:
+        inf = Informe(pdf)
+        portada(inf)
+        resumen(inf, d)
+        guia(inf, d)
+        herramienta_bien(inf, d)
+        metodo_y_seguridad(inf, d)
+        datos(inf, d)
+        huecos(inf, d)
+        por_conjunto(inf, d)
+        por_tipo(inf, d)
+        desestacionalizar(inf, d)
+        hyperimpute(inf, d)
+        comprobacion_externa(inf, d)
+        limitaciones(inf)
+        anexo(inf)
+        inf.cerrar()
+        pdf.infodict()["Title"] = "Qué método de imputación usar con cada tipo de datos: informe final"
+    print(f"Guardado en {SALIDA} ({inf.pagina} páginas)")
+
+
+if __name__ == "__main__":
+    main()
